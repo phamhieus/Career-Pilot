@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ButtonLink, cx } from './ui';
 
@@ -12,7 +13,8 @@ const FAMILY_COLORS = ['#097fe8', '#f64932', '#e89d01', '#62aef0', '#b18164', '#
 const DIFF = ['', 'Adjacent', 'Moderate', 'Significant', 'Major', 'Pivot'];
 const DIFF_COLOR = ['', '#0f8a7e', '#3b82f6', '#e89d01', '#f64932', '#b91c1c'];
 
-const COLS = 4, COLW = 280, NW = 250, NH = 34, ROW = 44, HEAD = 26, ROW_GAP = 36;
+const COLS = 4, NW_MAX = 250, NW_MIN = 180, GAP_MIN = 24, NH = 34, ROW = 44, HEAD = 26, ROW_GAP = 36, PAD = 20;
+const faded = (color: string) => `color-mix(in srgb, ${color} 30%, transparent)`;
 
 /**
  * Static career map: families laid out in four columns, roles stacked under each family label,
@@ -21,6 +23,21 @@ const COLS = 4, COLW = 280, NW = 250, NH = 34, ROW = 44, HEAD = 26, ROW_GAP = 36
 export function AtlasMap({ data, selected, onSelect, current, targets, query, summaries }: {
   data: CareerMapData; selected: string | null; onSelect: (slug: string) => void; current: string | null; targets: string[]; query: string; summaries: Record<string, string>;
 }) {
+  // Columns stretch to the card's width; only below the minimum width (phones) does the map scroll sideways.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [boxW, setBoxW] = useState(0);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setBoxW(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const cols = Math.max(1, Math.min(COLS, data.families.length));
+  const avail = Math.max(cols * NW_MIN + (cols - 1) * GAP_MIN, (boxW || 1100) - 2 * PAD);
+  const NW = Math.min(NW_MAX, Math.floor((avail - (cols - 1) * GAP_MIN) / cols));
+  const COLW = cols > 1 ? (avail - NW) / (cols - 1) : 0;
+
   const famIndex = new Map(data.families.map((f, i) => [f.slug, i]));
   const byFamily = data.families.map((f) => data.nodes.filter((n) => n.family === f.slug));
   const rowCount = Math.ceil(data.families.length / COLS);
@@ -32,7 +49,7 @@ export function AtlasMap({ data, selected, onSelect, current, targets, query, su
     y += HEAD + tallest * ROW + ROW_GAP;
   }
   const height = y - ROW_GAP;
-  const width = (Math.min(COLS, data.families.length) - 1) * COLW + NW;
+  const width = (cols - 1) * COLW + NW;
   const pos: Record<string, { x: number; y: number }> = {};
   byFamily.forEach((roles, i) => roles.forEach((r, j) => { pos[r.slug] = { x: (i % COLS) * COLW, y: rowTop[Math.floor(i / COLS)] + HEAD + j * ROW }; }));
 
@@ -53,14 +70,14 @@ export function AtlasMap({ data, selected, onSelect, current, targets, query, su
 
   return (
     <>
-      <div className="overflow-auto rounded-[20px] border border-line bg-surface">
-        <div role="group" aria-label="Career map" className="relative m-5" style={{ width, height }}>
+      <div ref={boxRef} className="overflow-auto rounded-[20px] border border-line bg-surface">
+        <div role="group" aria-label="Career map" className="relative" style={{ width, height, margin: PAD }}>
           <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden className="pointer-events-none absolute top-0 left-0 overflow-visible">
             <defs>{DIFF_COLOR.map((c, i) => i > 0 && <marker key={i} id={`atlas-arr-${i}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill={c} /></marker>)}</defs>
             {edges.map((e) => <line key={e.id} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke={DIFF_COLOR[e.d]} strokeWidth={2} markerEnd={`url(#atlas-arr-${e.d})`} />)}
           </svg>
           {data.families.map((f, i) => (
-            <span key={f.slug} className="absolute w-[250px] text-[11px] font-bold tracking-[0.06em] uppercase" style={{ left: (i % COLS) * COLW, top: rowTop[Math.floor(i / COLS)], color: FAMILY_COLORS[i % FAMILY_COLORS.length] }}>{f.name}</span>
+            <span key={f.slug} className="absolute text-[11px] font-bold tracking-[0.06em] uppercase" style={{ left: (i % COLS) * COLW, top: rowTop[Math.floor(i / COLS)], width: NW, color: FAMILY_COLORS[i % FAMILY_COLORS.length] }}>{f.name}</span>
           ))}
           {data.nodes.map((n) => {
             const p = pos[n.slug];
@@ -68,10 +85,12 @@ export function AtlasMap({ data, selected, onSelect, current, targets, query, su
             const on = n.slug === selected;
             const dim = (selected && !near.has(n.slug) && !on) || (q && !n.name.toLowerCase().includes(q));
             const tag = n.slug === current ? ' · you' : targets.includes(n.slug) ? ' · target' : '';
+            const famColor = FAMILY_COLORS[(famIndex.get(n.family) ?? 0) % FAMILY_COLORS.length];
+            // Dimmed roles keep a solid background so arrows pass behind their names instead of through them.
             return (
               <button key={n.slug} type="button" onClick={() => onSelect(n.slug)} aria-pressed={on}
-                className={cx('absolute box-border h-[34px] w-[250px] cursor-pointer truncate rounded-full bg-surface px-3 text-left text-[13px] text-ink transition-opacity duration-200', on ? 'border-2 border-primary bg-primary-soft font-bold' : 'border border-line font-medium hover:border-primary/50', dim && 'opacity-30')}
-                style={{ left: p.x, top: p.y, borderLeft: `4px solid ${FAMILY_COLORS[(famIndex.get(n.family) ?? 0) % FAMILY_COLORS.length]}` }}>
+                className={cx('absolute box-border h-[34px] cursor-pointer truncate rounded-full bg-surface px-3 text-left text-[13px] transition-colors duration-200', on ? 'border-2 border-primary bg-primary-soft font-bold text-ink' : 'border font-medium hover:border-primary/50', !on && (dim ? 'border-line/50 text-ink/30' : 'border-line text-ink'))}
+                style={{ left: p.x, top: p.y, width: NW, borderLeft: `4px solid ${dim ? faded(famColor) : famColor}` }}>
                 {n.name}{tag}
               </button>
             );

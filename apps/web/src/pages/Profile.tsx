@@ -150,8 +150,9 @@ function Basics({ data, saved, onSaved }: { data: ProfileResponse; saved: boolea
         <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
           <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3">
             <label className={lbl}>Headline<Input placeholder="e.g. QA engineer moving into frontend development" className={basicInput} {...register('headline')} /></label>
+            {/* Role names can be long ("Content Designer / UX Writer"), so the role gets a full row. */}
+            <label className={lbl}>Current role<Select className={basicInput} {...register('currentRoleSlug')}><option value="">—</option>{meta.data?.roles.map((r) => <option key={r.slug} value={r.slug}>{r.name}</option>)}</Select></label>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
-              <label className={lbl}>Current role<Select className={basicInput} {...register('currentRoleSlug')}><option value="">—</option>{meta.data?.roles.map((r) => <option key={r.slug} value={r.slug}>{r.name}</option>)}</Select></label>
               <label className={lbl}>Years of experience<Input inputMode="decimal" placeholder="e.g. 5" className={basicInput} {...register('yearsExperience')} />{formState.errors.yearsExperience && <span className="text-vermillion">{formState.errors.yearsExperience.message}</span>}</label>
               <label className={lbl}>Location<Input placeholder="e.g. Ho Chi Minh City" className={basicInput} {...register('location')} /></label>
             </div>

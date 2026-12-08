@@ -73,8 +73,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           {g.group && <div className="px-3 pb-1 text-caption font-semibold tracking-[.06em] text-muted uppercase">{g.group}</div>}
           {g.items.map((it) => (
             <NavLink key={it.to} to={it.to} onClick={onNavigate} className={({ isActive }) => navCls(isActive)}>
-              {it.icon}<span className="flex-1">{it.label}</span>
-              {it.badge && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-bold uppercase text-accent-ink">{it.badge}</span>}
+              {it.icon}<span className="flex-1 whitespace-nowrap">{it.label}</span>
+              {it.badge && <span className="shrink-0 rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-bold uppercase text-accent-ink">{it.badge}</span>}
             </NavLink>
           ))}
         </div>

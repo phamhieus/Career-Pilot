@@ -80,7 +80,7 @@ export default function Resumes() {
           {list.data?.length === 0 && <p className="text-body-sm text-muted">Create a master CV first, then tailor it for specific jobs.</p>}
           <Field label="Type"><Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="master">Master CV</option><option value="tailored">Tailored for a job</option></Select></Field>
           {f.kind === 'tailored' && <Field label="Job"><Select value={f.jobId} onChange={(e) => setF({ ...f, jobId: e.target.value })}><option value="">—</option>{jobs.data?.items.map((j) => <option key={j.id} value={j.id}>{j.title} — {j.company}{j.isDemo ? ' (demo)' : ''}</option>)}</Select></Field>}
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2.5">
             <Field label="Language"><Select value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })}><option value="en">English</option><option value="vi">Tiếng Việt</option></Select></Field>
             <Field label="Template"><Select value={f.template} onChange={(e) => setF({ ...f, template: e.target.value })}><option value="classic">Classic</option><option value="compact">Compact</option><option value="modern">Modern</option></Select></Field>
           </div>

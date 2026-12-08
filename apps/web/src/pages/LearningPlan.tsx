@@ -76,9 +76,10 @@ export default function LearningPlan() {
   const status = d.stats.pastDue > 0 ? { text: `${d.stats.pastDue} past due`, cls: 'bg-accent-soft text-accent-ink' } : d.plan.feasible ? { text: 'On track', cls: 'bg-success-soft text-success' } : { text: 'Deadline at risk', cls: 'bg-rec-soft text-vermillion' };
   const pct = Math.round((d.stats.done / Math.max(1, d.stats.total)) * 100);
 
-  // Resume: the first open item of the current week.
+  // Resume: the first open item of the current week. "Resume" only once that session has progress; otherwise "Start".
   const curSessions = weekSessions(weeks.get(currentWeek) ?? []);
   const resume = curSessions.flatMap((s) => s.tasks.filter((t) => !isClosed(t)).map((t) => ({ t, s })))[0];
+  const resumeStarted = !!resume && resume.s.tasks.some(isClosed);
 
   const details = (t: Task) => (
     <div className="flex flex-col gap-2 px-3.5 pb-3.5 pl-[92px] text-body-sm">
@@ -187,11 +188,11 @@ export default function LearningPlan() {
             <section aria-label="Resume" className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-[20px] bg-hero px-6 py-5 text-hero-ink">
               <span className="inline-flex size-[52px] shrink-0 items-center justify-center rounded-[14px] bg-white/15"><Play className="size-[22px] fill-current" /></span>
               <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-1">
-                <span className="text-[13px] font-semibold text-hero-muted">{resume.s.tasks.some(isClosed) ? 'Pick up where you left off' : 'Up next'} · Week {currentWeek + 1} · Session {resume.s.n}</span>
+                <span className="text-[13px] font-semibold text-hero-muted">{resumeStarted ? 'Pick up where you left off' : 'Up next'} · Week {currentWeek + 1} · Session {resume.s.n}</span>
                 <span className="font-display text-[19px] font-bold">{resume.t.title}</span>
                 <span className="text-body-sm text-hero-muted">{kindOf(resume.t).label} · {fmtHours(resume.t.estimatedHours)}</span>
               </div>
-              <button onClick={() => go({ item: resume.t.id })} className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-[14px] bg-hero-btn px-[22px] text-body font-bold text-hero-btn-ink hover:brightness-[0.97]">Resume</button>
+              <button onClick={() => go({ item: resume.t.id })} className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-[14px] bg-hero-btn px-[22px] text-body font-bold text-hero-btn-ink hover:brightness-[0.97]">{resumeStarted ? 'Resume' : 'Start'}</button>
             </section>
           )}
 
