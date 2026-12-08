@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
@@ -28,10 +29,14 @@ export default function InterviewNew() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const jobs = useQuery({ queryKey: ['jobs', 'for-interview'], queryFn: () => api.get<{ items: JobListItem[] }>('/jobs?limit=100') });
-  const { register, handleSubmit, watch, formState } = useForm<Values>({
+  const { register, handleSubmit, watch, formState, setValue, getValues } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { mode: (params.get('mode') as Values['mode']) ?? (params.get('jobId') ? 'job_specific' : 'skill_verification'), roleSlug: params.get('role') ?? '', jobId: params.get('jobId') ?? '', seniority: 'middle', roundType: (params.get('round') as Values['roundType']) ?? 'mixed', language: 'en', durationMinutes: 20, answerMode: 'voice' },
   });
+  // The job and role options load after the first render, so the browser shows the first option ("None") although the
+  // form holds the value from the URL. Re-apply the value once the options exist so the screen matches what is submitted.
+  useEffect(() => { if (jobs.data) setValue('jobId', getValues('jobId')); }, [jobs.data, setValue, getValues]);
+  useEffect(() => { if (meta.data) setValue('roleSlug', getValues('roleSlug')); }, [meta.data, setValue, getValues]);
   const mode = watch('mode');
   const onSubmit = handleSubmit(async (raw) => {
     const v = schema.parse(raw);

@@ -4,9 +4,12 @@ import { demoAiJobId, finishInterview, GOOD_ANSWER, signUp } from './helpers';
 test.describe('AI mock interviews', () => {
   test('TC-INT-01 job-specific interview: blueprint, one question at a time, hidden answers, report with AI coaching', async ({ page }) => {
     await signUp(page, { sample: true });
-    await page.goto(`/jobs/${await demoAiJobId(page)}`);
+    const jobId = await demoAiJobId(page);
+    await page.goto(`/jobs/${jobId}`);
     await page.getByRole('link', { name: 'Mock interview', exact: true }).click();
     await expect(page.getByText(/AI interviewer: openai-compatible · mock-model/)).toBeVisible();
+    // The job list loads after the form; the select must still show the job the user came from.
+    await expect(page.getByLabel('Related job')).toHaveValue(String(jobId));
     await page.getByLabel('Round').selectOption('technical');
     await page.getByLabel('Answer mode').selectOption('text');
     await page.getByRole('button', { name: 'Build blueprint' }).click();
