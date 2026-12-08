@@ -5,9 +5,11 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AppShell } from './components/Layout';
 import { Loading } from './components/ui';
 import { ApiError } from './lib/api';
-import { useMe } from './lib/hooks';
+import { applyDisplayPrefs, useMe } from './lib/hooks';
 import Landing from './pages/Landing';
 import './index.css';
+
+applyDisplayPrefs();
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Welcome = lazy(() => import('./pages/Welcome'));

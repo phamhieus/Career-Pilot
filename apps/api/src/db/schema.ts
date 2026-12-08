@@ -405,7 +405,7 @@ export const interviewSessions = pgTable('interview_sessions', {
   roundType: text('round_type').notNull().default('mixed'),
   language: text('language').notNull().default('en'),
   durationMinutes: integer('duration_minutes').notNull().default(20),
-  answerMode: text('answer_mode').$type<'text' | 'voice'>().notNull().default('text'),
+  answerMode: text('answer_mode').$type<'text' | 'voice' | 'video'>().notNull().default('text'),
   focusSkills: jsonb('focus_skills').$type<string[]>().notNull().default([]),
   status: text('status').$type<'planned' | 'in_progress' | 'completed' | 'abandoned'>().notNull().default('planned'),
   blueprint: jsonb('blueprint').$type<InterviewBlueprint>().notNull(),

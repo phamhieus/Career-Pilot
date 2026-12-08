@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeft, Download, Link2, Lock, LockOpen, Plus, RotateCcw, Sparkles, Trash2, Undo2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { Button, Card, cx, DemoBadge, ErrorState, fmtDate, Input, Loading, Notice, PageHeader, Pill, ScoreBar, Select, Tabs, Textarea } from '../components/ui';
+import { ago, Button, ButtonLink, Card, cx, DemoBadge, ErrorState, fmtDate, Input, Loading, Meter, Notice, PageHeader, Pill, Select, Tabs, Textarea } from '../components/ui';
 import { api, download } from '../lib/api';
 import { useAction } from '../lib/hooks';
 import type { ResumeBullet, ResumeContent, ResumeQuality } from '../lib/types';
@@ -27,7 +27,14 @@ export default function ResumeEditor() {
   const [note, setNote] = useState('');
   const [tab, setTab] = useState<'quality' | 'versions'>('quality');
   const [linking, setLinking] = useState<string | null>(null);
-  useEffect(() => { if (q.data) { setContent(structuredClone(q.data.version.content)); setTemplate(q.data.resume.template); setLanguage(q.data.resume.language); } }, [q.data]);
+  const [open, setOpen] = useState<number | null>(0);
+  useEffect(() => {
+    if (!q.data) return;
+    setContent(structuredClone(q.data.version.content)); setTemplate(q.data.resume.template); setLanguage(q.data.resume.language);
+    // Open the first section with a bullet that needs confirmation, so the warning is visible.
+    const flagged = q.data.version.content.sections.findIndex((sec) => sec.entries.some((e) => e.bullets.some((b) => b.status === 'needs_confirmation' && !b.userConfirmed)));
+    setOpen((o) => (flagged >= 0 ? flagged : o));
+  }, [q.data]);
   const inv = [['resume', id], ['resumes']];
   const save = useAction(() => api.post(`/resumes/${id}/versions`, { content, note: note || 'Edited', template, language }), inv, () => setNote(''));
   const regen = useAction(() => api.post(`/resumes/${id}/regenerate`), inv);
@@ -43,41 +50,68 @@ export default function ResumeEditor() {
   const findBullet = (draft: ResumeContent, bid: string) => draft.sections.flatMap((s) => s.entries.flatMap((e) => e.bullets)).find((b) => b.id === bid)!;
   const linkTarget = linking ? c.sections.flatMap((s) => s.entries.flatMap((e) => e.bullets)).find((b) => b.id === linking) : null;
 
+  const savedAgo = d.versions[0] ? ago(d.versions[0].createdAt) : '';
+  const missing = quality.jdRelevance.missing.slice(0, 3);
+  const secBtn = (i: number) => open === i;
+
   return (
     <>
-      <Link to="/resume" className="mb-4 inline-flex items-center gap-1 text-body-sm text-muted hover:text-ink"><ArrowLeft className="size-4" />CVs</Link>
-      <PageHeader eyebrow={<span className="flex items-center gap-2">{d.resume.kind === 'tailored' ? 'Tailored CV' : 'Master CV'} · v{d.version.versionNo}{d.job && <> · for {d.job.title} — {d.job.company} {d.job.isDemo && <DemoBadge />}</>}</span>} title={d.resume.title}
+      <PageHeader
+        eyebrow={<span className="inline-flex flex-wrap items-center gap-2"><Link to="/resume?all=1" className="inline-flex items-center gap-1.5 text-muted hover:text-ink"><ArrowLeft className="size-4" />Your CVs</Link><span aria-hidden className="text-muted">/</span>CV Builder
+          {dirty ? <span className="rounded-full bg-accent-soft px-2 py-0.5 text-caption text-accent-ink">Unsaved changes</span> : <span className="rounded-full bg-success-soft px-2 py-0.5 text-caption text-success">v{d.version.versionNo} saved {savedAgo}</span>}
+          {d.job?.isDemo && <DemoBadge />}</span>}
+        title={d.resume.title}
         actions={<>
-          <Button variant="ghost" icon={<Download className="size-4" />} disabled={dirty} title={dirty ? 'Save first' : undefined} onClick={() => download(`/resumes/${id}/export?format=pdf&versionId=${d.version.id}`, `${d.resume.title} v${d.version.versionNo}.pdf`)}>PDF</Button>
-          <Button variant="ghost" icon={<Download className="size-4" />} disabled={dirty} onClick={() => download(`/resumes/${id}/export?format=docx&versionId=${d.version.id}`, `${d.resume.title} v${d.version.versionNo}.docx`)}>DOCX</Button>
-          {d.resume.kind === 'tailored' && <Button variant="text" icon={<Sparkles className="size-4" />} loading={regen.isPending} onClick={() => regen.mutate(undefined)}>Regenerate (keeps locked)</Button>}
+          {d.resume.kind === 'tailored'
+            ? <Button variant="outline" icon={<Sparkles className="size-[18px]" />} loading={regen.isPending} onClick={() => regen.mutate(undefined)} title="Regenerates unlocked sections from your evidence">Re‑tailor to job</Button>
+            : <ButtonLink to="/resume?all=1&kind=tailored" variant="outline" icon={<Sparkles className="size-[18px]" />}>Tailor to job</ButtonLink>}
+          <Button variant="text" icon={<Download className="size-[18px]" />} disabled={dirty} title={dirty ? 'Save first' : undefined} onClick={() => download(`/resumes/${id}/export?format=docx&versionId=${d.version.id}`, `${d.resume.title} v${d.version.versionNo}.docx`)}>DOCX</Button>
+          <Button variant="primary" icon={<Download className="size-[18px]" />} disabled={dirty} title={dirty ? 'Save first' : undefined} onClick={() => download(`/resumes/${id}/export?format=pdf&versionId=${d.version.id}`, `${d.resume.title} v${d.version.versionNo}.pdf`)}>Export PDF</Button>
         </>} />
-      {d.version.generatedBy && <p className="-mt-4 mb-4 text-caption text-muted">Generated by {d.version.generatedBy}.</p>}
-      {quality.unverifiedClaims.length > 0 && <Notice tone="warn" className="mb-4"><b>{quality.unverifiedClaims.length} bullet(s) need your confirmation</b> — they contain claims not found in your evidence. Revert, edit, link evidence or confirm they’re true.</Notice>}
+      {d.version.generatedBy && <p className="-mt-3 mb-4 text-caption text-muted">Generated by {d.version.generatedBy}.</p>}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_300px]">
-        {/* ---------------- Editor ---------------- */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Input aria-label="Name" value={c.header.name} onChange={(e) => update((n) => { n.header.name = e.target.value; })} />
-              <Input aria-label="Headline" value={c.header.headline} onChange={(e) => update((n) => { n.header.headline = e.target.value; })} />
-              <Input aria-label="Email" value={c.header.email ?? ''} onChange={(e) => update((n) => { n.header.email = e.target.value; })} />
-              <Input aria-label="Location" value={c.header.location ?? ''} onChange={(e) => update((n) => { n.header.location = e.target.value; })} />
-              <Select aria-label="Template" value={template} onChange={(e) => setTemplate(e.target.value)}>{d.templates.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}</Select>
-              <Select aria-label="Language" value={language} onChange={(e) => setLanguage(e.target.value as 'en' | 'vi')}><option value="en">English</option><option value="vi">Tiếng Việt</option></Select>
+      <div className="flex flex-wrap items-start gap-5">
+        <section aria-label="Editor" className="flex min-w-0 flex-[1_1_380px] flex-col gap-3.5">
+          <div className="card flex flex-col gap-3 rounded-[20px] p-[18px]">
+            <span className="font-bold">Template</span>
+            <div role="radiogroup" aria-label="Template" className="grid grid-cols-3 gap-2">
+              {d.templates.map((t) => {
+                const on = template === t.key;
+                return (
+                  <button key={t.key} role="radio" aria-checked={on} title={t.atsNote} onClick={() => setTemplate(t.key)} className={cx('flex cursor-pointer flex-col gap-2 rounded-[14px] border-2 bg-canvas p-2.5 text-[13px] font-semibold', on ? 'border-primary' : 'border-line')}>
+                    <span className={cx('flex h-14 gap-1.5 rounded-[6px] bg-white p-2', t.key === 'modern' ? 'flex-row' : 'flex-col')} aria-hidden>
+                      <span className="flex flex-1 flex-col gap-1">
+                        <span className="h-1.5 w-3/5 rounded-[2px] bg-[#3451d1]" />
+                        {(t.key === 'compact' ? [92, 88, 84, 80, 70] : [90, 80, 70]).map((w) => <span key={w} className={cx('rounded-[2px] bg-[#d9d6d0]', t.key === 'compact' ? 'h-[3px]' : 'h-1')} style={{ width: `${w}%` }} />)}
+                      </span>
+                      {t.key === 'modern' && <span className="flex w-1/3 flex-col gap-1 border-l border-[#eee] pl-1.5">{[80, 60, 70].map((w) => <span key={w} className="h-1 rounded-[2px] bg-[#d9d6d0]" style={{ width: `${w}%` }} />)}</span>}
+                    </span>
+                    {t.name}
+                  </button>
+                );
+              })}
             </div>
-          </Card>
-          {c.sections.map((sec, si) => (
-            <Card key={sec.id} padded={false} className={cx(sec.locked && 'border-signal-blue/50')}>
-              <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-                <Input aria-label="Section title" value={sec.title} onChange={(e) => update((n) => { n.sections[si].title = e.target.value; })} className="border-0 px-0 font-semibold" />
-                <button aria-label={sec.locked ? 'Unlock section' : 'Lock section'} title="Locked sections are kept verbatim when regenerating" onClick={() => update((n) => { n.sections[si].locked = !n.sections[si].locked; })} className={cx('rounded-md p-1.5', sec.locked ? 'text-signal-blue' : 'text-faint hover:text-ink')}>{sec.locked ? <Lock className="size-4" /> : <LockOpen className="size-4" />}</button>
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted">Language<Select className="min-h-[42px] rounded-[10px] bg-canvas text-body-sm" value={language} onChange={(e) => setLanguage(e.target.value as 'en' | 'vi')}><option value="en">English</option><option value="vi">Tiếng Việt</option></Select></label>
+              <div className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted">Tailored for<span className="flex min-h-[42px] items-center truncate rounded-[10px] border border-line bg-canvas px-3 text-body-sm font-normal text-ink">{d.job ? <Link to={`/jobs/${d.job.id}`} className="truncate hover:text-primary-ink">{d.job.company} · {d.job.title}</Link> : 'General (master CV)'}</span></div>
+            </div>
+          </div>
+
+          <div className="card flex flex-col rounded-[20px] p-2">
+            <SectionRow title="Header" open={secBtn(-2)} onOpen={() => setOpen(secBtn(-2) ? null : -2)}>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <Input aria-label="Name" value={c.header.name} onChange={(e) => update((n) => { n.header.name = e.target.value; })} className="bg-surface" />
+                <Input aria-label="Headline" value={c.header.headline} onChange={(e) => update((n) => { n.header.headline = e.target.value; })} className="bg-surface" />
+                <Input aria-label="Email" value={c.header.email ?? ''} onChange={(e) => update((n) => { n.header.email = e.target.value; })} className="bg-surface" />
+                <Input aria-label="Location" value={c.header.location ?? ''} onChange={(e) => update((n) => { n.header.location = e.target.value; })} className="bg-surface" />
               </div>
-              {sec.entries.map((en, ei) => (
-                <div key={en.id} className="border-b border-line px-4 py-3 last:border-0">
-                  {en.heading !== undefined && <div className="mb-2 text-body-sm font-medium">{en.heading}{en.subheading && <span className="font-normal text-ink-2"> · {en.subheading}</span>}<span className="ml-2 text-caption text-muted">{en.period}</span></div>}
-                  <div className="flex flex-col gap-2">
+            </SectionRow>
+            {c.sections.map((sec, si) => (
+              <SectionRow key={sec.id} title={sec.title} open={secBtn(si)} onOpen={() => setOpen(secBtn(si) ? null : si)} locked={!!sec.locked} onLock={() => update((n) => { n.sections[si].locked = !n.sections[si].locked; })}>
+                <Input aria-label="Section title" value={sec.title} onChange={(e) => update((n) => { n.sections[si].title = e.target.value; })} className="bg-surface font-semibold" />
+                {sec.entries.map((en, ei) => (
+                  <div key={en.id} className="flex flex-col gap-2 rounded-[12px] border border-line bg-surface p-2.5">
+                    {en.heading !== undefined && <div className="px-1 text-body-sm font-semibold">{en.heading}{en.subheading && <span className="font-normal text-ink-2"> · {en.subheading}</span>}<span className="ml-2 text-caption font-normal text-muted">{en.period}</span></div>}
                     {en.bullets.map((b, bi) => (
                       <BulletEditor key={b.id} b={b}
                         onText={(t) => update((n) => { n.sections[si].entries[ei].bullets[bi].text = t; })}
@@ -87,51 +121,65 @@ export default function ResumeEditor() {
                         onLink={() => setLinking(b.id)}
                         onDelete={() => update((n) => { n.sections[si].entries[ei].bullets.splice(bi, 1); })} />
                     ))}
-                    <button onClick={() => update((n) => { n.sections[si].entries[ei].bullets.push({ id: newId(), text: '', evidence: en.profileItemId ? [{ type: 'profile_item', id: en.profileItemId }] : [] }); })} className="inline-flex items-center gap-1 self-start text-caption text-primary"><Plus className="size-3" />Add bullet</button>
+                    <button onClick={() => update((n) => { n.sections[si].entries[ei].bullets.push({ id: newId(), text: '', evidence: en.profileItemId ? [{ type: 'profile_item', id: en.profileItemId }] : [] }); })} className="inline-flex h-9 cursor-pointer items-center gap-1 self-start rounded-[10px] border border-line px-3 text-[13px] font-semibold"><Plus className="size-3.5" />Add bullet</button>
                   </div>
-                </div>
-              ))}
-            </Card>
-          ))}
-          <div className="sticky bottom-4 flex items-center gap-2 rounded-lg border border-line bg-surface px-4 py-3 shadow-mockup">
+                ))}
+              </SectionRow>
+            ))}
+          </div>
+
+          {missing.length > 0 && (
+            <div className="flex items-start gap-3 rounded-[20px] bg-accent-soft p-4">
+              <span className="font-extrabold text-accent-ink" aria-hidden>!</span>
+              <span className="leading-normal"><strong className="text-accent-ink">{missing.join(', ')}</strong> {missing.length === 1 ? 'is' : 'are'} in the job ad but not on your CV. {quality.jdRelevance.note}</span>
+            </div>
+          )}
+          {quality.unverifiedClaims.length > 0 && (
+            <div className="flex items-start gap-3 rounded-[20px] bg-accent-soft p-4">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent-ink" />
+              <span className="leading-normal"><strong className="text-accent-ink">{quality.unverifiedClaims.length} bullet(s) need your confirmation</strong> — they contain claims not found in your evidence. Revert, edit, link evidence or confirm they’re true.</span>
+            </div>
+          )}
+
+          <div className="sticky bottom-4 z-10 flex items-center gap-2 rounded-[16px] border border-line bg-surface px-3 py-2.5 shadow-mockup">
             <Input aria-label="Version note" placeholder="Version note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
             <Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={() => save.mutate(undefined)}>Save as v{d.versions[0].versionNo + 1}</Button>
           </div>
           {save.error && <p className="text-body-sm text-vermillion">{(save.error as Error).message}</p>}
-        </div>
+        </section>
 
-        {/* ---------------- Preview ---------------- */}
-        <div className="min-w-0"><div className="sticky top-20"><Preview content={c} template={template} /></div></div>
-
-        {/* ---------------- Quality & versions ---------------- */}
-        <div className="flex flex-col gap-4">
-          <Tabs value={tab} onChange={setTab} items={[{ value: 'quality', label: 'Quality' }, { value: 'versions', label: `Versions (${d.versions.length})` }]} />
-          {tab === 'quality' ? (
-            <Card className="flex flex-col gap-4 text-body-sm">
-              {dirty && <Notice tone="warn">Analysis reflects the last saved version.</Notice>}
-              {[
-                ['JD relevance', quality.jdRelevance.score],
-                ['Evidence coverage', quality.evidenceCoverage.score],
-                ['Clarity', quality.clarity.score],
-                ['Completeness', quality.completeness.score],
-                ['Format compatibility', quality.formatCompatibility.score],
-              ].map(([l, v]) => <div key={l as string}><div className="flex justify-between"><span>{l}</span><span className="text-muted">{v ?? '—'}{v != null && '%'}</span></div><ScoreBar value={v as number | null} className="mt-1" tone={(v as number) >= 75 ? 'green' : (v as number) >= 50 ? 'blue' : 'yellow'} /></div>)}
-              {quality.jdRelevance.missing.length > 0 && <div><div className="font-medium">JD skills not in this CV</div><div className="mt-1 flex flex-wrap gap-1">{quality.jdRelevance.missing.map((m) => <Pill key={m}>{m}</Pill>)}</div><p className="mt-1 text-caption text-muted">{quality.jdRelevance.note}</p></div>}
-              {quality.clarity.issues.length > 0 && <div><div className="font-medium">Clarity</div><ul className="mt-1 flex flex-col gap-1 text-caption text-ink-2">{quality.clarity.issues.map((i) => <li key={i}>{i}</li>)}</ul></div>}
-              {quality.completeness.missingSections.length > 0 && <div className="text-caption">Missing: {quality.completeness.missingSections.join(', ')}</div>}
-              <ul className="text-caption text-muted">{quality.formatCompatibility.notes.map((n) => <li key={n}>{n}</li>)}</ul>
-              <p className="text-caption text-muted">{quality.disclaimer}</p>
-            </Card>
-          ) : (
-            <Card padded={false}>
-              {d.versions.map((v) => (
-                <div key={v.id} className="flex items-start gap-2 border-b border-line px-4 py-3 last:border-0">
-                  <div className="flex-1"><div className="text-body-sm font-medium">v{v.versionNo} {v.id === d.version.id && <Pill tone="green">current</Pill>}</div><div className="text-caption text-muted">{v.note} · {v.createdBy} · {fmtDate(v.createdAt)}</div></div>
-                  {v.id !== d.version.id && <button aria-label={`Restore version ${v.versionNo}`} onClick={() => restore.mutate(v.id)} className="rounded-md p-1 text-muted hover:text-primary"><RotateCcw className="size-4" /></button>}
-                </div>
-              ))}
-            </Card>
-          )}
+        <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-4">
+          <section aria-label="Preview" className="flex justify-center rounded-[20px] bg-surface-2 p-6 lg:sticky lg:top-6">
+            <div className="w-full max-w-[520px]"><Preview content={c} template={template} /></div>
+          </section>
+          <section className="card rounded-[20px] p-[18px]">
+            <div className="mb-3"><Tabs value={tab} onChange={setTab} items={[{ value: 'quality', label: 'Quality' }, { value: 'versions', label: `Versions (${d.versions.length})` }]} /></div>
+            {tab === 'quality' ? (
+              <div className="flex flex-col gap-4 text-body-sm">
+                {dirty && <Notice tone="warn">Analysis reflects the last saved version.</Notice>}
+                {([
+                  ['JD relevance', quality.jdRelevance.score],
+                  ['Evidence coverage', quality.evidenceCoverage.score],
+                  ['Clarity', quality.clarity.score],
+                  ['Completeness', quality.completeness.score],
+                  ['Format compatibility', quality.formatCompatibility.score],
+                ] as [string, number | null][]).map(([l, v]) => <div key={l}><div className="flex justify-between"><span className="font-semibold">{l}</span><span className="text-muted">{v ?? '—'}{v != null && '%'}</span></div><Meter value={v ?? 0} color={(v ?? 0) >= 75 ? 'bg-success' : (v ?? 0) >= 50 ? 'bg-primary' : 'bg-marigold'} className="mt-1.5" /></div>)}
+                {quality.clarity.issues.length > 0 && <div><div className="font-semibold">Clarity</div><ul className="mt-1 flex flex-col gap-1 text-caption text-ink-2">{quality.clarity.issues.map((i) => <li key={i}>{i}</li>)}</ul></div>}
+                {quality.completeness.missingSections.length > 0 && <div className="text-caption">Missing: {quality.completeness.missingSections.join(', ')}</div>}
+                <ul className="text-caption text-muted">{quality.formatCompatibility.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+                <p className="text-caption text-muted">{quality.disclaimer}</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-line">
+                {d.versions.map((v) => (
+                  <div key={v.id} className="flex items-start gap-2 py-3">
+                    <div className="flex-1"><div className="text-body-sm font-semibold">v{v.versionNo} {v.id === d.version.id && <Pill tone="green">current</Pill>}</div><div className="text-caption text-muted">{v.note} · {v.createdBy} · {fmtDate(v.createdAt)}</div></div>
+                    {v.id !== d.version.id && <button aria-label={`Restore version ${v.versionNo}`} onClick={() => restore.mutate(v.id)} className="inline-flex size-9 items-center justify-center rounded-[10px] text-muted hover:text-primary"><RotateCcw className="size-4" /></button>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </div>
 
@@ -152,10 +200,24 @@ export default function ResumeEditor() {
   );
 }
 
+/** Collapsible editor row from the design: drag grip, title, lock toggle (locked = kept verbatim on regenerate). */
+function SectionRow({ title, open, onOpen, locked, onLock, children }: { title: string; open: boolean; onOpen: () => void; locked?: boolean; onLock?: () => void; children: ReactNode }) {
+  return (
+    <div className={cx('rounded-[14px]', open && 'bg-canvas')}>
+      <div className="flex items-center gap-2 py-1.5 pr-1.5 pl-3">
+        <span aria-hidden className="tracking-[-2px] text-muted">⋮⋮</span>
+        <button onClick={onOpen} aria-expanded={open} className="min-h-11 flex-1 cursor-pointer text-left text-[15px] font-semibold">{title}</button>
+        {onLock && <button onClick={onLock} aria-label={locked ? 'Unlock section' : 'Lock section'} title="Locked sections are kept word for word when regenerating" className={cx('inline-flex size-10 cursor-pointer items-center justify-center rounded-[10px]', locked ? 'bg-accent-soft text-accent-ink' : 'text-muted hover:text-ink')}>{locked ? <Lock className="size-4" /> : <LockOpen className="size-4" />}</button>}
+      </div>
+      {open && <div className="flex flex-col gap-2.5 px-3 pb-3.5">{children}</div>}
+    </div>
+  );
+}
+
 function BulletEditor({ b, onText, onLock, onRevert, onConfirm, onLink, onDelete }: { b: ResumeBullet; onText: (t: string) => void; onLock: () => void; onRevert: () => void; onConfirm: () => void; onLink: () => void; onDelete: () => void }) {
   const flagged = b.status === 'needs_confirmation' && !b.userConfirmed;
   return (
-    <div className={cx('rounded-md border p-2', flagged ? 'border-marigold bg-marigold/5' : 'border-transparent')}>
+    <div className={cx('rounded-[10px] border p-2', flagged ? 'border-marigold bg-accent-soft/60' : 'border-line bg-canvas')}>
       <Textarea rows={2} value={b.text} onChange={(e) => onText(e.target.value)} className="min-h-0 border-0 bg-transparent px-1 py-1" aria-label="Bullet text" />
       {b.issues && b.issues.length > 0 && <ul className="mt-1 flex flex-col gap-0.5 px-1">{b.issues.map((i) => <li key={i} className="flex items-start gap-1 text-caption text-accent-ink"><AlertTriangle className="mt-0.5 size-3 shrink-0" />{i}</li>)}</ul>}
       <div className="mt-1 flex flex-wrap items-center gap-1 px-1 text-caption text-muted">
@@ -163,7 +225,7 @@ function BulletEditor({ b, onText, onLock, onRevert, onConfirm, onLink, onDelete
         {b.originalText && b.originalText !== b.text && <button onClick={onRevert} className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-black/5 dark:hover:bg-white/5" title={`Original: ${b.originalText}`}><Undo2 className="size-3" />Revert to source</button>}
         <button onClick={onLink} className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-black/5 dark:hover:bg-white/5"><Link2 className="size-3" />Evidence</button>
         {(b.status === 'needs_confirmation' || b.userConfirmed) && <label className="inline-flex items-center gap-1 px-1.5"><input type="checkbox" checked={!!b.userConfirmed} onChange={onConfirm} />I confirm this is true</label>}
-        <button onClick={onLock} aria-label={b.locked ? 'Unlock bullet' : 'Lock bullet'} className={cx('rounded p-1', b.locked ? 'text-signal-blue' : 'hover:text-ink')}>{b.locked ? <Lock className="size-3" /> : <LockOpen className="size-3" />}</button>
+        <button onClick={onLock} aria-label={b.locked ? 'Unlock bullet' : 'Lock bullet'} className={cx('rounded p-1', b.locked ? 'text-accent-ink' : 'hover:text-ink')}>{b.locked ? <Lock className="size-3" /> : <LockOpen className="size-3" />}</button>
         <button onClick={onDelete} aria-label="Delete bullet" className="rounded p-1 hover:text-vermillion"><Trash2 className="size-3" /></button>
       </div>
     </div>

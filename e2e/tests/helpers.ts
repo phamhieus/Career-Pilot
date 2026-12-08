@@ -43,7 +43,7 @@ export function trackErrors(page: Page) {
 
 /** Answers interview questions until the report appears. */
 export async function finishInterview(page: Page, answer: string) {
-  const report = page.getByText('Practice score').first();
+  const report = page.getByRole('region', { name: 'Summary' });
   const box = page.getByRole('textbox', { name: 'Your answer' });
   for (let i = 0; i < 20; i++) {
     if (await report.isVisible()) return;

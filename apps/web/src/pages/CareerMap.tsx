@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react';
-import { useMemo, useState } from 'react';
+import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, type Edge, type Node, type NodeChange, type NodeProps } from '@xyflow/react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ButtonLink, Card, cx, Drawer, ErrorState, Loading, PageHeader, Pill } from '../components/ui';
 import { api } from '../lib/api';
@@ -34,6 +34,13 @@ export default function CareerMap() {
   const profile = useQuery({ queryKey: ['profile'], queryFn: () => api.get<{ profile: { currentRoleSlug: string | null } }>('/profile') });
   const [selected, setSelected] = useState<string | null>(null);
   const current = profile.data?.profile.currentRoleSlug ?? null;
+  // The nodes are controlled, so React Flow reports each node's rendered size here instead of storing it. The minimap
+  // only draws nodes whose size is known, so keep the sizes and pass them back with the nodes.
+  const [sizes, setSizes] = useState<Record<string, { width: number; height: number }>>({});
+  const onNodesChange = useCallback((changes: NodeChange<Node<RoleNodeData>>[]) => {
+    const measured = changes.flatMap((c) => (c.type === 'dimensions' && c.dimensions ? [{ id: c.id, size: c.dimensions }] : []));
+    if (measured.length) setSizes((prev) => ({ ...prev, ...Object.fromEntries(measured.map((m) => [m.id, m.size])) }));
+  }, []);
 
   const { nodes, edges } = useMemo(() => {
     if (!q.data) return { nodes: [], edges: [] };
@@ -47,8 +54,8 @@ export default function CareerMap() {
       const roles = q.data.nodes.filter((n) => n.family === f.slug);
       const x0 = (i % cols) * 330;
       const y0 = Math.floor(i / cols) * 300;
-      nodes.push({ id: `fam-${f.slug}`, type: 'family', position: { x: x0, y: y0 - 34 }, data: { name: f.name, color: FAMILY_COLORS[i], dim: false, selected: false, current: false }, draggable: false, selectable: false });
-      roles.forEach((r, j) => nodes.push({ id: r.slug, type: 'role', position: { x: x0 + (j % 2) * 20, y: y0 + j * 46 }, data: { name: r.name, color: FAMILY_COLORS[i], dim: !!focus && !neighbors.has(r.slug), selected: focus === r.slug, current: current === r.slug } }));
+      nodes.push({ id: `fam-${f.slug}`, type: 'family', position: { x: x0, y: y0 - 34 }, measured: sizes[`fam-${f.slug}`], data: { name: f.name, color: FAMILY_COLORS[i], dim: false, selected: false, current: false }, draggable: false, selectable: false });
+      roles.forEach((r, j) => nodes.push({ id: r.slug, type: 'role', position: { x: x0 + (j % 2) * 20, y: y0 + j * 46 }, measured: sizes[r.slug], data: { name: r.name, color: FAMILY_COLORS[i], dim: !!focus && !neighbors.has(r.slug), selected: focus === r.slug, current: current === r.slug } }));
     }
     const edges: Edge[] = q.data.edges.filter((e) => !focus || e.from === focus || e.to === focus).map((e) => ({
       id: `${e.from}-${e.to}`, source: e.from, target: e.to, animated: !!focus && e.from === focus,
@@ -56,7 +63,7 @@ export default function CareerMap() {
       markerEnd: { type: MarkerType.ArrowClosed, color: DIFF_COLOR[e.difficulty] },
     }));
     return { nodes, edges };
-  }, [q.data, selected, current]);
+  }, [q.data, selected, current, sizes]);
 
   const sel = q.data?.nodes.find((n) => n.slug === selected);
   const outgoing = q.data?.edges.filter((e) => e.from === selected) ?? [];
@@ -65,16 +72,16 @@ export default function CareerMap() {
 
   return (
     <div className="mx-auto max-w-[1440px]">
-      <PageHeader eyebrow="Explore" title="Career" highlight="Map" subtitle="Roles are nodes; arrows are realistic transitions. Click a role to see adjacent moves, difficulty and transferable skills." actions={current && <button onClick={() => setSelected(current)} className="rounded-md bg-primary-soft px-[15px] py-[6px] text-body-sm font-medium text-primary">Focus my current role</button>} />
+      <PageHeader eyebrow="Explore" title="Career map" subtitle="Roles are nodes; arrows are realistic transitions. Click a role to see adjacent moves, difficulty and transferable skills." actions={current && <button onClick={() => setSelected(current)} className="rounded-[12px] bg-primary-soft px-[15px] py-[6px] text-body-sm font-medium text-primary">Focus my current role</button>} />
       <div className="mb-3 flex flex-wrap gap-2 text-caption">{[1, 2, 3, 4].map((d) => <span key={d} className="inline-flex items-center gap-1.5"><span className="h-0.5 w-5" style={{ background: DIFF_COLOR[d] }} />{DIFF[d]}</span>)}</div>
       {q.isLoading && <Loading />}
       {q.error && <ErrorState error={q.error} retry={q.refetch} />}
       {q.data && (
         <Card padded={false} className="h-[72vh] overflow-hidden">
-          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView minZoom={0.3} onNodeClick={(_, n) => !n.id.startsWith('fam-') && setSelected(n.id === selected ? null : n.id)} onPaneClick={() => setSelected(null)} nodesConnectable={false} proOptions={{ hideAttribution: true }}>
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} fitView minZoom={0.3} onNodeClick={(_, n) => !n.id.startsWith('fam-') && setSelected(n.id === selected ? null : n.id)} onPaneClick={() => setSelected(null)} nodesConnectable={false} proOptions={{ hideAttribution: true }}>
             <Background gap={24} size={1} color="var(--cp-line)" />
             <Controls showInteractive={false} />
-            <MiniMap pannable zoomable bgColor="var(--cp-surface)" maskColor="rgba(127,127,127,0.12)" nodeColor={(n) => (n.data as RoleNodeData).color || 'transparent'} />
+            <MiniMap pannable zoomable bgColor="var(--cp-surface)" maskColor="rgba(127,127,127,0.12)" nodeColor={(n) => (n.type === 'role' && (n.data as RoleNodeData).color) || 'transparent'} />
           </ReactFlow>
         </Card>
       )}
@@ -95,7 +102,7 @@ export default function CareerMap() {
             </div>
             <div>
               <div className="mb-2 text-body-sm font-medium text-muted">Common entry points</div>
-              <div className="flex flex-wrap gap-1.5">{incoming.map((e) => <button key={e.from} onClick={() => setSelected(e.from)} className="rounded-full bg-black/[0.05] px-2.5 py-0.5 text-caption dark:bg-white/10">{name(e.from)}</button>)}</div>
+              <div className="flex flex-wrap gap-1.5">{incoming.map((e) => <button key={e.from} onClick={() => setSelected(e.from)} className="rounded-full bg-surface-2 px-2.5 py-0.5 text-caption font-semibold hover:bg-line">{name(e.from)}</button>)}</div>
             </div>
           </div>
         )}

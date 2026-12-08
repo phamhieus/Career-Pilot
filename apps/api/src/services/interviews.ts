@@ -45,7 +45,7 @@ export interface CreateSessionInput {
   roundType?: RoundType;
   language?: 'en' | 'vi';
   durationMinutes?: number;
-  answerMode?: 'text' | 'voice';
+  answerMode?: 'text' | 'voice' | 'video';
   focusSkills?: string[];
 }
 

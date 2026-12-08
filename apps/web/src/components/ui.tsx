@@ -1,7 +1,8 @@
 import { clsx } from 'clsx';
-import { AlertTriangle, Bot, CircleHelp, FlaskConical, Info, Loader2, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, Bot, CircleHelp, FlaskConical, Info, Loader2, Moon, ShieldCheck, Sun, X } from 'lucide-react';
 import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Link } from 'react-router';
+import { useTheme } from '../lib/hooks';
 
 export const cx = clsx;
 
@@ -10,18 +11,18 @@ export const cx = clsx;
 // ---------------------------------------------------------------------------
 type Variant = 'primary' | 'ghost' | 'text' | 'outline' | 'danger';
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-primary text-white hover:brightness-110 rounded-md font-semibold',
-  ghost: 'bg-primary-soft text-primary-ink hover:brightness-[0.97] rounded-md',
-  text: 'bg-transparent text-ink hover:bg-black/5 dark:hover:bg-white/5 rounded-md',
-  outline: 'bg-surface text-ink border border-line hover:border-primary/50 rounded-md',
-  danger: 'bg-transparent text-vermillion border border-vermillion/40 hover:bg-vermillion/5 rounded-md',
+  primary: 'bg-primary text-white hover:brightness-110 rounded-[12px] font-bold',
+  ghost: 'bg-primary-soft text-primary-ink hover:brightness-[0.97] rounded-[12px] font-semibold',
+  text: 'bg-transparent text-ink hover:bg-black/5 dark:hover:bg-white/5 rounded-[12px] font-semibold',
+  outline: 'bg-surface text-ink border border-line hover:border-primary/50 rounded-[12px] font-semibold',
+  danger: 'bg-transparent text-vermillion border border-vermillion/40 hover:bg-vermillion/5 rounded-[12px] font-semibold',
 };
 export function Button({ variant = 'text', loading, className, children, icon, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean; icon?: ReactNode }) {
   return (
     <button
       {...rest}
       disabled={rest.disabled || loading}
-      className={cx('inline-flex min-h-10 items-center justify-center gap-1.5 px-4 py-2 text-body-sm font-medium transition-all duration-200 ease-out disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap', VARIANTS[variant], className)}
+      className={cx('inline-flex min-h-11 items-center justify-center gap-2 px-[18px] py-2 text-[15px] transition-all duration-200 ease-out disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap', VARIANTS[variant], className)}
     >
       {loading ? <Loader2 className="size-4 animate-spin" /> : icon}
       {children}
@@ -29,7 +30,7 @@ export function Button({ variant = 'text', loading, className, children, icon, .
   );
 }
 export function ButtonLink({ to, variant = 'text', className, children, icon, external }: { to: string; variant?: Variant; className?: string; children: ReactNode; icon?: ReactNode; external?: boolean }) {
-  const cls = cx('inline-flex min-h-10 items-center justify-center gap-1.5 px-4 py-2 text-body-sm font-medium transition-all duration-200', VARIANTS[variant], className);
+  const cls = cx('inline-flex min-h-11 items-center justify-center gap-2 px-[18px] py-2 text-[15px] transition-all duration-200', VARIANTS[variant], className);
   if (external) return <a href={to} target="_blank" rel="noopener noreferrer" className={cls}>{icon}{children}</a>;
   return <Link to={to} className={cls}>{icon}{children}</Link>;
 }
@@ -52,18 +53,28 @@ export function AccentCard({ tone, className, children }: { tone: keyof typeof A
   return <div className={cx('rounded-[20px] p-6', ACCENTS[tone], className)}>{children}</div>;
 }
 
+export function ThemeToggle({ className }: { className?: string }) {
+  const { dark, toggle } = useTheme();
+  return (
+    <button type="button" onClick={toggle} aria-label="Switch light or dark mode" className={cx('inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-line bg-surface text-ink transition-colors hover:border-primary/50', className)}>
+      {dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+    </button>
+  );
+}
+
+/** Pilot page header: small eyebrow, 34px display title, muted lede; actions sit top-right next to the theme toggle. */
 export function PageHeader({ title, highlight, subtitle, actions, eyebrow }: { title: ReactNode; highlight?: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-      <div className="max-w-3xl">
-        {eyebrow && <div className="mb-2 text-body-sm font-semibold text-primary-ink">{eyebrow}</div>}
-        <h1 className="font-display text-[30px] leading-[1.1] font-extrabold tracking-[-0.025em] md:text-[36px]">
+    <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="flex max-w-[680px] flex-col gap-1.5">
+        {eyebrow && <div className="text-body-sm font-semibold text-primary-ink">{eyebrow}</div>}
+        <h1 className="font-display text-[30px] leading-[1.1] font-extrabold tracking-[-0.025em] md:text-[34px]">
           {title}
-          {highlight && <> <span className="inline-block rounded-full bg-accent-soft px-4 py-0.5 text-accent-ink">{highlight}</span></>}
+          {highlight && <> {highlight}</>}
         </h1>
-        {subtitle && <p className="mt-3 text-body leading-[1.55] text-muted">{subtitle}</p>}
+        {subtitle && <p className="text-body leading-[1.5] text-muted">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      <div className="flex flex-wrap items-center gap-2">{actions}<ThemeToggle className="hidden lg:inline-flex" /></div>
     </header>
   );
 }
@@ -103,7 +114,7 @@ export function Pill({ tone = 'neutral', children, className, title }: { tone?: 
 export const SKILL_STATUS: Record<string, { label: string; tone: PillTone; help: string }> = {
   app_verified: { label: 'App-verified', tone: 'green', help: 'Passed an objective quiz and a rubric-graded practical task.' },
   assessed: { label: 'Assessed', tone: 'blue', help: 'Has assessment or interview evidence, but verification criteria are not yet met.' },
-  self_reported: { label: 'Self-reported', tone: 'yellow', help: 'Your own rating. Counts at 60% until assessed.' },
+  self_reported: { label: 'Self-reported', tone: 'neutral', help: 'Your own rating. Counts at 60% until assessed.' },
   extracted_claim: { label: 'CV claim', tone: 'neutral', help: 'Mentioned in your CV or history. Level unknown until assessed.' },
   unknown: { label: 'Unknown', tone: 'neutral', help: 'No evidence yet — not the same as a gap.' },
 };
@@ -142,6 +153,23 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
       {hint && <div className="text-caption text-muted">{hint}</div>}
     </div>
   );
+}
+
+/** Pilot stat tile: label, big display number, optional meter/hint. */
+export function StatTile({ label, value, hint, tone, children }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'accent'; children?: ReactNode }) {
+  return (
+    <div className={cx('flex flex-col gap-1 rounded-[18px] p-[18px]', tone === 'accent' ? 'bg-accent-soft text-accent-ink' : 'card')}>
+      <span className={cx('text-body-sm', tone === 'accent' ? 'font-semibold' : 'text-muted')}>{label}</span>
+      <span className="font-display text-[30px] leading-tight font-extrabold">{value}</span>
+      {children}
+      {hint && <span className={cx('text-[13px]', tone === 'accent' ? '' : 'text-muted')}>{hint}</span>}
+    </div>
+  );
+}
+
+/** Thin progress track used across Pilot screens (6–8px, fully rounded). */
+export function Meter({ value, color = 'bg-primary', className }: { value: number; color?: string; className?: string }) {
+  return <span className={cx('block h-1.5 overflow-hidden rounded-full bg-surface-2', className)}><span className={cx('block h-full rounded-full transition-all duration-500', color)} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} /></span>;
 }
 
 const CONF_TONE: Record<string, PillTone> = { high: 'green', medium: 'blue', low: 'yellow', unknown: 'neutral' };
@@ -205,7 +233,7 @@ export function Hint({ children }: { children: ReactNode }) {
 // ---------------------------------------------------------------------------
 // Forms
 // ---------------------------------------------------------------------------
-const field = 'rounded-md border border-line bg-surface px-3 py-2 text-body-sm text-ink placeholder:text-faint transition-colors duration-200 focus:border-primary focus:outline-none';
+const field = 'min-h-11 rounded-[12px] border border-line bg-surface px-3.5 py-2 text-body text-ink placeholder:text-faint transition-colors duration-200 focus:border-primary focus:outline-none';
 export function Field({ label, hint, error, children, className }: { label: string; hint?: ReactNode; error?: string; children: ReactNode; className?: string }) {
   return (
     <label className={cx('flex flex-col gap-1.5', className)}>
@@ -223,9 +251,9 @@ export const Select = ({ className, children, ...p }: SelectHTMLAttributes<HTMLS
 
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: ReactNode }[] }) {
   return (
-    <div role="tablist" className="inline-flex gap-1 rounded-md bg-black/[0.04] p-1 dark:bg-white/5">
+    <div role="tablist" className="inline-flex gap-1 rounded-[14px] bg-surface-2 p-1">
       {items.map((it) => (
-        <button key={it.value} role="tab" aria-selected={value === it.value} onClick={() => onChange(it.value)} className={cx('rounded-[6px] px-3 py-1 text-body-sm font-medium transition-all duration-200', value === it.value ? 'bg-surface text-ink shadow-nav' : 'text-muted hover:text-ink')}>{it.label}</button>
+        <button key={it.value} role="tab" aria-selected={value === it.value} onClick={() => onChange(it.value)} className={cx('min-h-9 rounded-[10px] px-4 text-[15px] font-semibold transition-all duration-200', value === it.value ? 'bg-surface text-ink' : 'text-muted hover:text-ink')}>{it.label}</button>
       ))}
     </div>
   );
@@ -275,3 +303,13 @@ export function Drawer({ open, onClose, title, children }: { open: boolean; onCl
 
 export const fmtDate = (d: string | Date | null | undefined) => (d ? new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
 export const label = (s: string | null | undefined) => (s ?? '—').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+/** Relative age for postings and saves: "today", "3 days ago", then a date. */
+export const ago = (d: string | null) => {
+  if (!d) return 'date unknown';
+  const days = Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days} days ago`;
+  if (days < 30) return `${Math.floor(days / 7)} week${days < 14 ? '' : 's'} ago`;
+  return fmtDate(d);
+};

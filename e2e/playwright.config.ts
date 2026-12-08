@@ -15,8 +15,13 @@ const firstLoad = !process.env.E2E_RUN_ID;
 const runId = (process.env.E2E_RUN_ID ??= String(Date.now()));
 const dataRoot = resolve(root, 'apps/api/.data');
 const dataDir = resolve(dataRoot, `e2e-${runId}`);
+// Folders younger than a few hours may belong to a run still in progress (parallel runs on other ports), so they are kept.
 if (firstLoad && existsSync(dataRoot)) {
-  for (const d of readdirSync(dataRoot)) if (d.startsWith('e2e')) rmSync(resolve(dataRoot, d), { recursive: true, force: true });
+  const stale = Date.now() - 3 * 60 * 60 * 1000;
+  for (const d of readdirSync(dataRoot)) {
+    const started = Number(d.replace(/^e2e-/, ''));
+    if (d.startsWith('e2e') && (!Number.isFinite(started) || started < stale)) rmSync(resolve(dataRoot, d), { recursive: true, force: true });
+  }
 }
 
 export default defineConfig({

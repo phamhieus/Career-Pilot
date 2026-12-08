@@ -41,20 +41,22 @@ test.describe('Career Atlas, Career Map and Roadmaps', () => {
     await expect(drawer.getByText('Moderate').or(drawer.getByText('Significant')).first()).toBeVisible();
   });
 
-  test('TC-RDM-01 roadmap node details, statuses and group collapse', async ({ page }) => {
+  test('TC-RDM-01 roadmap topic details and progress marks', async ({ page }) => {
     await page.goto('/roadmap/backend-engineer');
-    await expect(page.getByText(/Not started \(\d+\)/)).toBeVisible();
-    await page.locator('.react-flow__node').filter({ hasText: /^SQL/ }).first().click();
-    const drawer = page.getByRole('dialog');
-    await expect(drawer.getByText('Learning outcome')).toBeVisible();
-    await expect(drawer.getByText('Verification')).toBeVisible();
-    await expect(drawer.getByRole('link', { name: /PostgreSQL Tutorial/ })).toHaveAttribute('href', /postgresql\.org/);
-    await expect(drawer.getByRole('button', { name: 'Assess this skill' })).toBeVisible();
-    await page.keyboard.press('Escape');
-    // Collapse the "data" group: its nodes are replaced by one group node.
-    await page.getByRole('button', { name: '− data' }).click();
-    await expect(page.locator('.react-flow__node').filter({ hasText: /^SQL/ })).toHaveCount(0);
-    await expect(page.locator('.react-flow__node').filter({ hasText: /^data/ })).toBeVisible();
+    await expect(page.getByText(/\d+ of \d+ done/)).toBeVisible();
+    const chart = page.getByRole('group', { name: /roadmap chart/ });
+    await chart.getByRole('button', { name: /^SQL/ }).first().click();
+    const panel = page.getByRole('complementary', { name: 'Topic details' });
+    await panel.getByText('Outcome, practice & verification').click();
+    await expect(panel.getByText('Verification:')).toBeVisible();
+    await expect(panel.getByRole('link', { name: /PostgreSQL Tutorial/ })).toHaveAttribute('href', /postgresql\.org/);
+    await expect(panel.getByRole('button', { name: 'Assess this skill' })).toBeVisible();
+    // Personal progress marks feed the progress strip.
+    await panel.getByRole('radio', { name: 'Learning' }).click();
+    await expect(panel.getByRole('radio', { name: 'Learning' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText(/· 1 learning ·/)).toBeVisible();
+    await panel.getByRole('button', { name: 'Close details' }).click();
+    await expect(panel).toBeHidden();
   });
 
   test('TC-RDM-02 non-curated roadmaps are labeled as auto-generated', async ({ page }) => {
@@ -64,7 +66,7 @@ test.describe('Career Atlas, Career Map and Roadmaps', () => {
 
   test('TC-RDM-03 starting an assessment from a roadmap node', async ({ page }) => {
     await page.goto('/roadmap/ai-engineer');
-    await page.locator('.react-flow__node').filter({ hasText: /^Python/ }).first().click();
+    await page.getByRole('group', { name: /roadmap chart/ }).getByRole('button', { name: /^Python/ }).first().click();
     await page.getByRole('button', { name: 'Assess this skill' }).click();
     await expect(page).toHaveURL(/\/assessments\/attempts\/\d+/);
     await expect(page.getByRole('heading', { name: /Python — level/ })).toBeVisible();
@@ -74,6 +76,7 @@ test.describe('Career Atlas, Career Map and Roadmaps', () => {
 test.describe('Role matching', () => {
   test('TC-MAT-01 four independent dimensions, critical gate and unknown evidence', async ({ page }) => {
     await signUp(page, { sample: true, open: '/matching?role=ai-engineer' });
+    await page.getByRole('button', { name: 'Show full breakdown' }).click();
     for (const d of ['Capability fit', 'Interest & work fit', 'Growth potential', 'Market opportunity']) await expect(page.getByText(d, { exact: true })).toBeVisible();
     await expect(page.getByText(/Critical skill gate: (blocked|needs evidence)/)).toBeVisible();
     await expect(page.getByRole('heading', { name: /Why your capability score is/ })).toBeVisible();
@@ -92,15 +95,18 @@ test.describe('Role matching', () => {
 
   test('TC-MAT-02 changing the target level changes required levels', async ({ page }) => {
     await signUp(page, { sample: true, open: '/matching?role=ai-engineer' });
+    await page.getByRole('button', { name: 'Show full breakdown' }).click();
     const pythonRow = page.getByRole('row').filter({ hasText: /^Python/ });
     await expect(pythonRow.getByRole('cell', { name: 'L3', exact: true })).toBeVisible();
     await page.getByRole('combobox', { name: 'Target level' }).selectOption('senior');
     await expect(pythonRow.getByRole('cell', { name: 'L4', exact: true })).toBeVisible();
   });
 
-  test('TC-MAT-03 roles can be sorted by each dimension', async ({ page }) => {
+  test('TC-MAT-03 picking a role from the list shows its details', async ({ page }) => {
     await signUp(page, { sample: true, open: '/matching' });
-    await page.getByRole('tab', { name: 'Interest' }).click();
-    await expect(page.getByRole('tab', { name: 'Interest' })).toHaveAttribute('aria-selected', 'true');
+    const role = page.getByRole('region', { name: 'Matches' }).getByRole('button', { name: /Cloud Engineer/ });
+    await role.click();
+    await expect(role).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('region', { name: 'Match details' }).getByRole('heading', { name: 'Cloud Engineer' })).toBeVisible();
   });
 });
