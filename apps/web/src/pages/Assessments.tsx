@@ -24,7 +24,7 @@ export default function Assessments() {
 
   return (
     <>
-      <PageHeader eyebrow="Grow" title="Skill" highlight="assessments" subtitle="Objective quizzes plus scenario, practical and case-study tasks with structured rubrics. Passing both at ≥70% makes a skill app-verified." />
+      <PageHeader eyebrow="Grow" title="Skill assessments" subtitle="Objective quizzes plus scenario, practical and case-study tasks with structured rubrics. Passing both at ≥70% makes a skill app-verified." />
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div>
           {list.isLoading && <Loading />}
@@ -39,7 +39,7 @@ export default function Assessments() {
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {b.attempts.map((a) => (
-                    <Link key={a.id} to={`/assessments/attempts/${a.id}`} className="inline-flex items-center gap-2 rounded-md border border-line px-3 py-1.5 text-body-sm hover:border-primary/40">
+                    <Link key={a.id} to={`/assessments/attempts/${a.id}`} className="inline-flex items-center gap-2 rounded-[12px] border border-line px-3 py-1.5 text-body-sm hover:border-primary/40">
                       Attempt #{a.id}{a.status === 'graded' ? <Pill tone={a.passed ? 'green' : 'red'}>{Math.round((a.score ?? 0) * 100)}% {a.passed ? 'passed' : 'not passed'}</Pill> : <Pill tone="yellow">in progress</Pill>}
                     </Link>
                   ))}

@@ -42,7 +42,7 @@ export default function RoleDetail() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div>
-          <Section title="Overview & purpose"><Card><p className="font-serif text-[18px] leading-[1.56] text-ink-2">{role.purpose}</p></Card></Section>
+          <Section title="Overview & purpose"><Card><p className="text-body leading-[1.6] text-ink-2">{role.purpose}</p></Card></Section>
           <Section title="Typical responsibilities">
             <Card><ul className="flex list-disc flex-col gap-2 pl-5">{d.responsibilities.map((r) => <li key={r}>{r}</li>)}</ul></Card>
           </Section>

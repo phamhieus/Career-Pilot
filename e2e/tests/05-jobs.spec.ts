@@ -13,8 +13,9 @@ test.describe('Job intelligence & job matching', () => {
   test('TC-JOB-01 Cert Trends sync ingests real postings with provenance; re-sync does not duplicate', async ({ page }) => {
     test.setTimeout(180_000);
     await signUp(page, { sample: true, open: '/jobs' });
+    await page.getByRole('button', { name: 'Manage sources' }).click();
     await page.getByRole('button', { name: 'Sync now' }).first().click();
-    await expect(page.getByText(/\d+ new, \d+ updated, \d+ unchanged/)).toBeVisible({ timeout: 150_000 });
+    await expect(page.getByText(/\d+ new, .*\d+ updated, \d+ unchanged/)).toBeVisible({ timeout: 150_000 });
     const before = await api(page, 'get', '/api/jobs?includeDemo=false&limit=1');
     expect(before.total).toBeGreaterThan(300);
 
@@ -23,8 +24,8 @@ test.describe('Job intelligence & job matching', () => {
     expect(second.updated).toBe(0);
 
     await page.reload();
-    await page.getByLabel('Show demo postings').uncheck();
-    await expect(page.getByText('Demo', { exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Demo postings' }).click();
+    await expect(page.getByText('Demo posting', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/via (ITviec|Greenhouse|Arbeitnow|MyCareersFuture)/).first()).toBeVisible();
   });
 
@@ -42,7 +43,7 @@ test.describe('Job intelligence & job matching', () => {
 
   test('TC-JOB-03 importing a JD creates a private, analyzed job', async ({ page }) => {
     await signUp(page, { sample: true, open: '/jobs' });
-    await page.getByRole('button', { name: 'Import a job description' }).click();
+    await page.getByRole('button', { name: 'Paste a job description' }).click();
     const dialog = page.getByRole('dialog', { name: 'Import a job description' });
     await dialog.getByLabel('Title (optional)').fill('Platform AI Engineer (E2E)');
     await dialog.getByLabel('Company (optional)').fill('Private Co (E2E)');
@@ -57,8 +58,8 @@ test.describe('Job intelligence & job matching', () => {
 
   test('TC-JOB-04 search and role filter', async ({ page }) => {
     await signUp(page, { open: '/jobs?role=business-analyst' });
-    await expect(page.getByRole('link', { name: /Business Analyst \(Banking\)/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /AI Engineer \(LLM Applications\)/ })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Job list' }).getByRole('button', { name: /Business Analyst \(Banking\)/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Job list' }).getByRole('button', { name: /AI Engineer \(LLM Applications\)/ })).toHaveCount(0);
     await page.getByRole('textbox', { name: 'Search jobs' }).fill('zzz-no-such-job');
     await page.getByRole('textbox', { name: 'Search jobs' }).press('Enter');
     await expect(page.getByText('No postings match')).toBeVisible();

@@ -8,6 +8,7 @@ test.describe('AI mock interviews', () => {
     await page.getByRole('link', { name: 'Mock interview', exact: true }).click();
     await expect(page.getByText(/AI interviewer: openai-compatible · mock-model/)).toBeVisible();
     await page.getByLabel('Round').selectOption('technical');
+    await page.getByLabel('Answer mode').selectOption('text');
     await page.getByRole('button', { name: 'Build blueprint' }).click();
 
     await expect(page.getByText('Interview blueprint')).toBeVisible();
@@ -19,11 +20,15 @@ test.describe('AI mock interviews', () => {
     await expect(page.getByText('A strong answer would cover')).toHaveCount(0);
 
     await finishInterview(page, GOOD_ANSWER);
-    await expect(page.getByText('Rubric breakdown')).toBeVisible();
-    await expect(page.getByText(/AI coaching/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Summary' })).toBeVisible();
+    await expect(page.getByText('Coach’s summary')).toBeVisible();
     await expect(page.getByText('Good structure overall; add measurable outcomes')).toBeVisible();
-    await expect(page.getByText('Coach tip').first()).toBeVisible();
-    await expect(page.getByText('A strong answer would cover').first()).toBeVisible();
+    const feedback = page.getByRole('region', { name: 'Feedback for this answer' });
+    await expect(feedback.getByText('What went well')).toBeVisible();
+    await expect(feedback.getByText('Try next time')).toBeVisible();
+    // Each question in the list opens its own feedback.
+    await page.getByRole('complementary', { name: 'Questions' }).getByRole('button').nth(1).click();
+    await expect(page.getByRole('complementary', { name: 'Questions' }).getByRole('button').nth(1)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText(/never verify coding or production experience/)).toBeVisible();
   });
 
@@ -47,7 +52,7 @@ test.describe('AI mock interviews', () => {
     }
     await expect(page.getByText('Suggested profile updates')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Top 3 Career Matches' })).toBeVisible();
-    await expect(page.getByText('Practice score')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Summary' })).toHaveCount(0);
     await expect(page.getByText('4 years of experience')).toBeVisible();
     await page.getByRole('button', { name: 'Apply to my profile' }).click();
     await expect(page.getByText(/Applied —/)).toBeVisible();
@@ -56,6 +61,7 @@ test.describe('AI mock interviews', () => {
   test('TC-INT-03 focused practice shows feedback after each answer', async ({ page }) => {
     await signUp(page, { sample: true, open: '/interviews/new?mode=focused&role=backend-engineer' });
     await page.getByLabel('Target role').selectOption('backend-engineer');
+    await page.getByLabel('Answer mode').selectOption('text');
     await page.getByRole('button', { name: 'Build blueprint' }).click();
     await page.getByRole('button', { name: 'Start interview' }).click();
     await page.getByRole('textbox', { name: 'Your answer' }).fill(GOOD_ANSWER);
@@ -66,6 +72,7 @@ test.describe('AI mock interviews', () => {
   test('TC-INT-04 a session can be abandoned and is listed with its status', async ({ page }) => {
     await signUp(page, { sample: true, open: '/interviews/new?role=cloud-engineer' });
     await page.getByLabel('Target role').selectOption('cloud-engineer');
+    await page.getByLabel('Answer mode').selectOption('text');
     await page.getByRole('button', { name: 'Build blueprint' }).click();
     await page.getByRole('button', { name: 'Start interview' }).click();
     page.once('dialog', (d) => d.accept());

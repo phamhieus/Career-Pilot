@@ -32,17 +32,17 @@ export function ProgressRing({ value, total, size = 28 }: { value: number; total
   );
 }
 
-/** Sidebar entry: always one click away from the full guide. */
-export function SidebarGuide({ onNavigate }: { onNavigate?: () => void }) {
+/** Sidebar "Your journey" card: progress through the getting-started steps and the single next step. */
+export function JourneyCard({ onNavigate }: { onNavigate?: () => void }) {
   const q = useOnboarding();
-  if (!q.data || q.data.completed === q.data.total) return null;
+  const d = q.data;
+  if (!d) return null;
+  const step = d.steps.find((s) => s.n === d.current);
   return (
-    <Link to="/welcome" onClick={onNavigate} className="mx-1 flex items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 transition-colors hover:border-primary/40">
-      <ProgressRing value={q.data.completed} total={q.data.total} />
-      <div className="min-w-0">
-        <div className="text-body-sm font-semibold">Getting started</div>
-        <div className="text-caption text-muted">{q.data.completed}/{q.data.total} steps done</div>
-      </div>
+    <Link to="/welcome" onClick={onNavigate} aria-label={`Your journey: ${d.completed} of ${d.total} steps done`} className="flex flex-col gap-2.5 rounded-[16px] border border-line bg-surface p-3.5 transition-colors hover:border-primary/40">
+      <span className="text-caption font-semibold tracking-[.06em] text-muted uppercase">Your journey · {d.completed} of {d.total}</span>
+      <span className="block h-1.5 rounded-full bg-surface-2"><span className="block h-1.5 rounded-full bg-marigold transition-all duration-500" style={{ width: `${(d.completed / Math.max(1, d.total)) * 100}%` }} /></span>
+      <span className="text-body-sm font-semibold">{step ? `Next: ${step.title}` : 'All steps done'}</span>
     </Link>
   );
 }
@@ -76,8 +76,8 @@ export function GuideBar() {
 
   if (!step) {
     return (
-      <div className="border-b border-line bg-teal/10 px-4 py-2.5 md:px-8">
-        <div className="mx-auto flex max-w-[1240px] items-center gap-3 text-body-sm"><PartyPopper className="size-4 text-teal" /><span className="flex-1"><b>All {d.total} getting-started steps done.</b> Keep using the plan, tracker and interviews as your search progresses.</span><button onClick={hide} className="text-muted hover:text-ink">Hide</button></div>
+      <div className="border-b border-line bg-success-soft px-4 py-2.5 md:px-8">
+        <div className="mx-auto flex max-w-[1240px] items-center gap-3 text-body-sm"><PartyPopper className="size-4 text-success" /><span className="flex-1"><b>All {d.total} getting-started steps done.</b> Keep using the plan, tracker and interviews as your search progresses.</span><button onClick={hide} className="text-muted hover:text-ink">Hide</button></div>
       </div>
     );
   }
@@ -85,10 +85,10 @@ export function GuideBar() {
   const phase = d.phases.find((p) => p.key === step.phase);
 
   return (
-    <div className={cx('border-b border-line px-4 py-3 md:px-8', here ? 'bg-sky-tint dark:bg-primary-soft' : 'bg-surface-2')} role="region" aria-label="Getting started guide">
+    <div className={cx('border-b border-line px-4 py-3 md:px-8', here ? 'bg-primary-soft' : 'bg-surface-2')} role="region" aria-label="Getting started guide">
       <div className="mx-auto max-w-[1240px]">
         {justDone && (
-          <div className="mb-2 flex items-center gap-2 text-body-sm text-teal"><CheckCircle2 className="size-4" /><b>Step {justDone.n} done:</b> {justDone.title}</div>
+          <div className="mb-2 flex items-center gap-2 text-body-sm text-success"><CheckCircle2 className="size-4" /><b>Step {justDone.n} done:</b> {justDone.title}</div>
         )}
         <div className="flex flex-wrap items-center gap-3">
           <ProgressRing value={d.completed} total={d.total} size={30} />
@@ -101,7 +101,7 @@ export function GuideBar() {
               What to do here <ChevronDown className={cx('size-4 transition-transform', !open && '-rotate-90')} />
             </button>
           ) : (
-            <Link to={step.href} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-[15px] py-[6px] text-body-sm font-medium text-white hover:brightness-110">{step.cta}<ArrowRight className="size-4" /></Link>
+            <Link to={step.href} className="inline-flex items-center gap-1.5 rounded-[12px] bg-primary px-4 py-2 text-body-sm font-semibold text-white hover:brightness-110">{step.cta}<ArrowRight className="size-4" /></Link>
           )}
           <Link to="/welcome" className="hidden text-body-sm text-muted hover:text-ink sm:inline"><Compass className="mr-1 inline size-4" />All steps</Link>
           <button onClick={hide} aria-label="Hide the guide" title="Hide the guide (you can show it again from Getting started)" className="rounded-md p-1 text-faint hover:text-ink"><X className="size-4" /></button>

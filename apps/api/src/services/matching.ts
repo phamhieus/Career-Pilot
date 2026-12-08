@@ -345,7 +345,10 @@ export async function computeAllRoleMatches(ctx: AppContext, userId: number, opt
   const out = [];
   for (const r of roles) {
     const m = await computeRoleMatch(ctx, userId, r.slug, { mc, includeDemo: opts.includeDemo });
-    out.push({ role: m.role, dimensions: m.dimensions.map(({ key, label, score, confidence }) => ({ key, label, score, confidence })), criticalGate: m.criticalGate.status, gapCount: m.requirements.filter((x) => x.estimatedGapHours > 0).length });
+    out.push({ role: m.role, dimensions: m.dimensions.map(({ key, label, score, confidence }) => ({ key, label, score, confidence })), criticalGate: m.criticalGate.status, gapCount: m.requirements.filter((x) => x.estimatedGapHours > 0).length,
+      // Short "why" for list cards: the most important skills already at the required level, and the biggest gaps by study time.
+      strengths: m.requirements.filter((x) => (x.levelFit ?? 0) >= 1).sort((a, b) => b.normalizedWeight - a.normalizedWeight).slice(0, 2).map((x) => x.skillName),
+      topGaps: m.requirements.filter((x) => x.estimatedGapHours > 0).sort((a, b) => Number(b.critical) - Number(a.critical) || b.estimatedGapHours * b.normalizedWeight - a.estimatedGapHours * a.normalizedWeight).slice(0, 2).map((x) => x.skillName) });
   }
   const val = (x: number | null) => x ?? -1;
   return out.sort((a, b) => val(b.dimensions[0].score) - val(a.dimensions[0].score) || val(b.dimensions[1].score) - val(a.dimensions[1].score));

@@ -78,6 +78,14 @@ Migrations run automatically on start, and seeding is idempotent. They can also 
 | L · Applications | `/applications`, `/applications/:id` | Kanban, table, analytics; stages plus separate outcomes; exact CV version; rounds linked to practice sessions; timeline; rule-based next actions plus **AI-recommended next actions** grounded in those facts |
 | Settings | `/settings` | AI provider and API key (per user, encrypted), theme, data export, account deletion |
 
+## Voice and video interviews
+
+In **Mock interviews → New interview**, choose **Voice interview** (microphone only), **Video interview** (camera and microphone), or text answers. Check your devices before joining. Questions are read aloud and spoken answers appear in an editable transcript; typing remains available when browser speech recognition is unavailable.
+
+Recording is optional and requires consent. Video sessions can keep the camera preview with recording turned off. Recordings are stored in this browser using IndexedDB and can be replayed, downloaded or deleted from the report. Only answer text is sent to the CareerPilot API for grading; feedback does not analyze facial expressions or vocal delivery. Browser speech recognition may use the browser vendor's speech service. Camera and microphone access requires localhost or HTTPS.
+
+Run `npm run test:e2e -- 07-media-interviews.spec.ts 07-interviews.spec.ts` to check media interviews and existing interview flows. Media tests use fake camera/microphone devices and deterministic speech events.
+
 ## Acceptance scenario (tested)
 
 `apps/api/test/e2e.test.ts` drives the full scenario through the HTTP API on a real Postgres engine, with a mocked OpenAI-compatible provider. A backend developer:

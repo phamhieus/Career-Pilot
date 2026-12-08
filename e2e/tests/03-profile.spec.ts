@@ -32,7 +32,7 @@ test.describe('Career profile', () => {
     await dialog.getByLabel('Highlights (one per line)').fill('Built REST APIs with Python and PostgreSQL\nContainerized services with Docker');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByText('Software Engineer')).toBeVisible();
+    await expect(page.getByText('Software Engineer · Acme (test)')).toBeVisible();
     for (const slug of ['python', 'sql', 'containers']) await expect(page.getByText(slug, { exact: true }).first()).toBeVisible();
   });
 
@@ -49,12 +49,12 @@ test.describe('Career profile', () => {
     await page.getByRole('button', { name: 'Confirm' }).click();
     await expect(page.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
     // CV skills are recorded as claims, not verified skills.
-    await page.getByRole('tab', { name: /Skills/ }).click();
     await expect(page.getByText('CV claim').first()).toBeVisible();
   });
 
   test('TC-PRO-04 self-reported skills and ratings', async ({ page }) => {
     await signUp(page, { open: '/profile?tab=skills' });
+    await page.getByRole('button', { name: '+ Add skill' }).click();
     await page.getByPlaceholder('Type to add a skill…').fill('Kubernetes');
     await page.getByRole('button', { name: '+ Kubernetes' }).click();
     await page.getByRole('button', { name: 'Add at level 3' }).click();
@@ -72,12 +72,12 @@ test.describe('Career profile', () => {
     await page.getByRole('button', { name: 'Autonomy' }).click();
     await page.getByRole('button', { name: 'AI & Data' }).click();
     await page.getByRole('button', { name: 'Save preferences' }).click();
-    await expect(page.getByText('Saved')).toBeVisible();
-    await page.getByRole('tab', { name: 'Constraints & goals' }).click();
-    await page.getByLabel('Learning hours per week').fill('12');
-    await page.getByRole('button', { name: 'remote' }).first().click(); // the Markets group comes first
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Saved')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Interests & values' }).getByText('Saved')).toBeVisible();
+    const constraints = page.getByRole('region', { name: 'Constraints & goals' });
+    await constraints.getByLabel('Learning hours per week').fill('12');
+    await constraints.getByRole('button', { name: 'remote' }).first().click(); // the Markets group comes first
+    await constraints.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(constraints.getByText('Saved')).toBeVisible();
     const prof = await api(page, 'get', '/api/profile');
     expect(prof.profile).toMatchObject({ weeklyLearningHours: 12, workValues: ['autonomy'], interests: ['ai-data'], markets: ['remote'] });
   });

@@ -41,8 +41,18 @@
   --color-success: var(--cp-success);
   --color-success-soft: var(--cp-success-soft);
   --color-rec: var(--cp-rec);
+  --color-info: var(--cp-info);
+  --color-branch: var(--cp-branch);
+  --color-sub-border: var(--cp-sub-border);
+  --color-main-border: var(--cp-main-border);
   --color-rec-soft: var(--cp-rec-soft);
   --color-stage: var(--cp-stage);
+  --color-hero: var(--cp-hero);
+  --color-hero-ink: var(--cp-hero-ink);
+  --color-hero-muted: var(--cp-hero-muted);
+  --color-hero-track: var(--cp-hero-track);
+  --color-hero-btn: var(--cp-hero-btn);
+  --color-hero-btn-ink: var(--cp-hero-btn-ink);
 
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -95,8 +105,17 @@
   --cp-success-soft: #e3f5ec;
   --cp-danger: #c4320a;
   --cp-rec: #d92d20;
+  --cp-info: #0b7a96;
+  --cp-branch: #b3aea4;
+  --cp-sub-border: #cfcac0;
+  --cp-main-border: #e09a00;
   --cp-rec-soft: #fdecea;
   --cp-hero: #3451d1;
+  --cp-hero-ink: #ffffff;
+  --cp-hero-muted: #dce2ff;
+  --cp-hero-track: #4c67dd;
+  --cp-hero-btn: #ffffff;
+  --cp-hero-btn-ink: #2a41b0;
   --cp-stage: #1b1e2b;
   color-scheme: light;
 }
@@ -120,8 +139,17 @@
   --cp-success-soft: #243a31;
   --cp-danger: #ff8a80;
   --cp-rec: #e5483b;
+  --cp-info: #5cc8e0;
+  --cp-branch: #4a4a4a;
+  --cp-sub-border: #373737;
+  --cp-main-border: #e3b341;
   --cp-rec-soft: #3e2522;
   --cp-hero: #28324f;
+  --cp-hero-ink: #e3e2e0;
+  --cp-hero-muted: #b8c2f0;
+  --cp-hero-track: #3a4570;
+  --cp-hero-btn: #5a6fe0;
+  --cp-hero-btn-ink: #ffffff;
   --cp-stage: #141414;
   color-scheme: dark;
 }
@@ -148,6 +176,11 @@ h1, h2, h3 { font-family: var(--font-display); }
 .react-flow__controls-button { background: var(--cp-surface) !important; border-color: var(--cp-line) !important; fill: var(--cp-ink) !important; }
 .react-flow__minimap { border: 1px solid var(--cp-line); border-radius: 8px; overflow: hidden; }
 .react-flow__edge-path { stroke: var(--cp-faint); }
+
+/* Settings → Appearance */
+html[data-text-size='small'] body { zoom: 0.9; }
+html[data-text-size='large'] body { zoom: 1.12; }
+html[data-reduce-motion] *, html[data-reduce-motion] *::before, html[data-reduce-motion] *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 
 @keyframes cp-pop { 0% { transform: scale(.92); opacity: 0 } 60% { transform: scale(1.03); opacity: 1 } 100% { transform: scale(1) } }
 .animate-pop { animation: cp-pop 420ms cubic-bezier(.2,.9,.3,1.3) both; }

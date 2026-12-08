@@ -4,14 +4,14 @@ import { api, PASSWORD, signUp } from './helpers';
 test.describe('Settings', () => {
   test('TC-SET-01 choose an AI provider, save the key, test the connection, remove it', async ({ page }) => {
     await signUp(page, { open: '/settings' });
-    await expect(page.getByText(/\(server default\)/)).toBeVisible();
-    await page.getByRole('radio', { name: /^Other OpenAI-compatible API/ }).click();
+    await expect(page.getByText(/\(server\)/)).toBeVisible();
+    await page.getByRole('combobox', { name: /^Provider/ }).selectOption('openai-compatible');
     await page.getByPlaceholder('sk-…').fill('sk-e2e-user-key-9876');
     await page.getByPlaceholder('model-name').fill('mock-model');
     await page.getByPlaceholder('https://your-gateway.example.com/v1').fill('http://localhost:4199/v1');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('openai-compatible · mock-model')).toBeVisible();
-    await expect(page.getByText('your key ••••9876')).toBeVisible();
+    await expect(page.getByText(/keep your saved key \(••••9876\)/)).toBeVisible();
     // The key itself is never sent back to the browser.
     const settings = await api(page, 'get', '/api/settings/ai');
     expect(JSON.stringify(settings)).not.toContain('sk-e2e-user-key');
@@ -21,7 +21,7 @@ test.describe('Settings', () => {
 
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Remove my key' }).click();
-    await expect(page.getByText(/\(server default\)/)).toBeVisible();
+    await expect(page.getByText(/\(server\)/)).toBeVisible();
   });
 
   test('TC-SET-02 unsafe base URLs are rejected', async ({ page }) => {
@@ -35,23 +35,24 @@ test.describe('Settings', () => {
     await signUp(page, { open: '/dashboard' });
     const html = page.locator('html');
     const before = await html.getAttribute('data-theme');
-    await page.getByRole('button', { name: 'Toggle dark mode' }).click();
+    await page.getByRole('button', { name: 'Switch light or dark mode' }).first().click();
     await expect(html).not.toHaveAttribute('data-theme', before ?? '');
   });
 
   test('TC-SET-04 export personal data', async ({ page }) => {
     await signUp(page, { sample: true, open: '/settings' });
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export my data' }).click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export', exact: true }).click()]);
     expect(download.suggestedFilename()).toBe('careerpilot-data.json');
   });
 
   test('TC-SET-05 delete account removes access', async ({ page }) => {
     const { email } = await signUp(page, { sample: true, open: '/settings' });
+    await page.getByRole('button', { name: 'Delete account' }).click();
     const del = page.getByRole('button', { name: 'Delete everything' });
     await expect(del).toBeDisabled();
     await page.getByLabel(/to confirm/).fill(email);
     await del.click();
-    await expect(page.getByRole('heading', { name: /Plan your next tech career move/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Move into tech, one clear step at a time/ })).toBeVisible();
     const login = await page.request.post('/api/auth/login', { data: { email, password: PASSWORD } });
     expect(login.status()).toBe(401);
   });

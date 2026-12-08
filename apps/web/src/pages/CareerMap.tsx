@@ -65,7 +65,7 @@ export default function CareerMap() {
 
   return (
     <div className="mx-auto max-w-[1440px]">
-      <PageHeader eyebrow="Explore" title="Career" highlight="Map" subtitle="Roles are nodes; arrows are realistic transitions. Click a role to see adjacent moves, difficulty and transferable skills." actions={current && <button onClick={() => setSelected(current)} className="rounded-md bg-primary-soft px-[15px] py-[6px] text-body-sm font-medium text-primary">Focus my current role</button>} />
+      <PageHeader eyebrow="Explore" title="Career map" subtitle="Roles are nodes; arrows are realistic transitions. Click a role to see adjacent moves, difficulty and transferable skills." actions={current && <button onClick={() => setSelected(current)} className="rounded-[12px] bg-primary-soft px-[15px] py-[6px] text-body-sm font-medium text-primary">Focus my current role</button>} />
       <div className="mb-3 flex flex-wrap gap-2 text-caption">{[1, 2, 3, 4].map((d) => <span key={d} className="inline-flex items-center gap-1.5"><span className="h-0.5 w-5" style={{ background: DIFF_COLOR[d] }} />{DIFF[d]}</span>)}</div>
       {q.isLoading && <Loading />}
       {q.error && <ErrorState error={q.error} retry={q.refetch} />}
@@ -95,7 +95,7 @@ export default function CareerMap() {
             </div>
             <div>
               <div className="mb-2 text-body-sm font-medium text-muted">Common entry points</div>
-              <div className="flex flex-wrap gap-1.5">{incoming.map((e) => <button key={e.from} onClick={() => setSelected(e.from)} className="rounded-full bg-black/[0.05] px-2.5 py-0.5 text-caption dark:bg-white/10">{name(e.from)}</button>)}</div>
+              <div className="flex flex-wrap gap-1.5">{incoming.map((e) => <button key={e.from} onClick={() => setSelected(e.from)} className="rounded-full bg-surface-2 px-2.5 py-0.5 text-caption font-semibold hover:bg-line">{name(e.from)}</button>)}</div>
             </div>
           </div>
         )}

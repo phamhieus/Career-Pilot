@@ -16,7 +16,7 @@ const schema = z.object({
   roundType: z.enum(['hr', 'technical', 'case', 'system_design', 'leadership', 'mixed']),
   language: z.enum(['en', 'vi']),
   durationMinutes: z.coerce.number().int().min(5).max(60),
-  answerMode: z.enum(['text', 'voice']),
+  answerMode: z.enum(['text', 'voice', 'video']),
 }).superRefine((v, ctx) => {
   if (v.mode === 'job_specific' && !v.jobId) ctx.addIssue({ code: 'custom', path: ['jobId'], message: 'Choose a job' });
   if (v.mode !== 'discovery' && v.mode !== 'job_specific' && !v.roleSlug) ctx.addIssue({ code: 'custom', path: ['roleSlug'], message: 'Choose a target role' });
@@ -44,7 +44,7 @@ export default function InterviewNew() {
 
   return (
     <>
-      <PageHeader eyebrow="Mock interview" title="Configure your" highlight="session" subtitle="You’ll see the interview blueprint before the first question." />
+      <PageHeader eyebrow="Mock interview" title="Configure your session" subtitle="You’ll see the interview blueprint before the first question." />
       <Card className="max-w-3xl">
         <form onSubmit={onSubmit} className="grid gap-5 md:grid-cols-2" noValidate>
           <Field label="Mode" className="md:col-span-2"><Select {...register('mode')}><option value="discovery">Career discovery — explore interests, values and constraints</option><option value="skill_verification">Skill verification — probe skills that lack evidence</option><option value="job_specific">Job-specific — rehearse for a saved or imported job</option><option value="focused">Focused practice — feedback after each answer</option></Select></Field>
@@ -57,7 +57,7 @@ export default function InterviewNew() {
           <Field label="Language"><Select {...register('language')}><option value="en">English</option><option value="vi">Tiếng Việt</option></Select></Field>
           {mode === 'discovery' ? <Notice className="md:col-span-2">A short background step, then five quick multiple-choice questions — about 4 minutes. No score — your answers become profile suggestions you can review.</Notice> : <>
           <Field label="Duration (minutes)" error={formState.errors.durationMinutes?.message}><Select {...register('durationMinutes')}>{[10, 15, 20, 30, 45].map((d) => <option key={d} value={d}>{d}</option>)}</Select></Field>
-          <Field label="Answer mode" hint="Voice call: the interviewer reads each question aloud and you answer by speaking, with an editable live transcript. You can record video or audio to replay later; recordings stay in this browser and are never uploaded." className="md:col-span-2"><Select {...register('answerMode')}><option value="voice">Voice call (speak your answers, optional recording)</option><option value="text">Text (type or dictate)</option></Select></Field>
+          <Field label="Answer mode" hint="Hear each question and speak your answer with an editable live transcript. Video includes a camera preview; voice uses your microphone only. Optional recordings stay in this browser for replay. Feedback is based on your transcript." className="md:col-span-2"><Select {...register('answerMode')}><option value="voice">Voice interview (microphone only)</option><option value="video">Video interview (camera & microphone)</option><option value="text">Text (type or dictate)</option></Select></Field>
           {meta.data && !meta.data.ai.configured && <Notice tone="warn" className="md:col-span-2">Mock interviews are AI-driven: questions, rubric grading, follow-ups and coaching. No AI provider is connected yet, so a basic heuristic interviewer would be used. <Link to="/settings" className="font-medium underline">Add your OpenAI or DeepSeek key in Settings</Link> for the full experience.</Notice>}
           {meta.data?.ai.configured && <Notice className="md:col-span-2">AI interviewer: {meta.data.ai.provider} · {meta.data.ai.model}. Questions adapt to your answers; you get AI coaching after the session.</Notice>}
           <Notice className="md:col-span-2">A good mock interview is practice, not proof: it’s recorded as interview observation and never verifies coding or production experience on its own.</Notice>

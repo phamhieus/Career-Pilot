@@ -26,14 +26,15 @@ test.describe('Learning plan', () => {
     await page.getByRole('radio', { name: /YouTube videos/ }).check();
     await page.getByRole('button', { name: 'Generate plan' }).click();
     await expect(page).toHaveURL(/\/learning\/\d+$/);
-    await expect(page.getByRole('heading', { name: 'AI Engineer learning plan' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Your \d+.week learning plan/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Next two weeks' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Milestones' })).toBeVisible();
-    await expect(page.getByText('Schedule fits your constraints').or(page.getByText('Deadline at risk'))).toBeVisible();
+    await expect(page.getByText(/^(On track|Deadline at risk|\d+ past due)$/).first()).toBeVisible();
     await expect(page.getByText('created', { exact: true })).toBeVisible();
     const planId = Number(page.url().split('/').pop());
     const plan = await api(page, 'get', `/api/learning/${planId}`);
     expect(plan.plan.learningFormat).toBe('youtube');
+    await page.getByRole('region', { name: 'Next two weeks' }).locator('button[aria-expanded]').first().click();
     await page.getByText('Choose learning material: documents, project or YouTube', { exact: true }).first().click();
     await expect(page.getByRole('link', { name: /lessons on YouTube/ }).first()).toHaveAttribute('href', /^https:\/\/www.youtube.com\/results\?search_query=/);
     const perWeek = new Map<number, number>();
@@ -47,7 +48,7 @@ test.describe('Learning plan', () => {
     await page.goto(`/learning/${plan.id}`);
     await page.getByRole('button', { name: 'Mark as done' }).first().click();
     await expect(page.getByRole('button', { name: 'Mark as not done' }).first()).toBeVisible();
-    await expect(page.getByText(/^1\//).first()).toBeVisible();
+    await expect(page.getByText(/^1 of \d+ tasks$/).first()).toBeVisible();
   });
 
   test('TC-LRN-03 an infeasible deadline is flagged instead of overloading weeks', async ({ page }) => {
@@ -57,7 +58,7 @@ test.describe('Learning plan', () => {
     const soon = new Date(Date.now() + 21 * 86_400_000).toISOString().slice(0, 10);
     await page.getByLabel('Deadline (optional)').fill(soon);
     await page.getByRole('button', { name: 'Generate plan' }).click();
-    await expect(page.getByText('Deadline at risk')).toBeVisible();
+    await expect(page.getByText('Deadline at risk').first()).toBeVisible();
     await expect(page.getByText(/Not feasible by/)).toBeVisible();
   });
 });
@@ -95,7 +96,7 @@ test.describe('Assessments', () => {
     await page.goto(`/assessments/attempts/${attempt.id}`);
     await answerAttempt(page, false);
     await page.getByRole('button', { name: 'Submit for grading' }).click();
-    await expect(page.getByText(/Not yet passed/)).toBeVisible();
+    await expect(page.getByText(/Not yet passed/).first()).toBeVisible();
     await page.goto(`/learning/${plan.id}`);
     await expect(page.getByText('assessment failed').first()).toBeVisible();
     await page.getByRole('button', { name: /Week 1/ }).click().catch(() => undefined);

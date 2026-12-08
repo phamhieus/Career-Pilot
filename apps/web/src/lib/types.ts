@@ -29,7 +29,7 @@ export interface RoleMatch {
   transferableFrom: { roleSlug: string; difficulty: number; typicalMonths: number; rationale: string } | null;
   disclaimer: string;
 }
-export interface MatchSummary { role: { slug: string; name: string; family: string }; dimensions: { key: string; label: string; score: number | null; confidence: string }[]; criticalGate: string; gapCount: number }
+export interface MatchSummary { role: { slug: string; name: string; family: string }; dimensions: { key: string; label: string; score: number | null; confidence: string }[]; criticalGate: string; gapCount: number; strengths?: string[]; topGaps?: string[] }
 
 export interface SourceRef { id: string; title: string; url: string; publisher: string; accessed: string }
 export interface Role {

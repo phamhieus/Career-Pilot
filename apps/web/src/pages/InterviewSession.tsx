@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Check, Flag, Play, Quote, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
+import { Check, Download, Flag, Play, Quote, Sparkles, Target, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { AccentCard, AiMetaNote, Button, ButtonLink, Card, cx, DemoBadge, ErrorState, Field, Input, label, Loading, Notice, PageHeader, Pill, ScoreBar, Section, Select, Textarea } from '../components/ui';
-import { loadVoicePrefs, RecordingReplay, useMediaSession, VoiceLive, VoiceSetup, type VoicePrefs } from '../components/VoiceInterview';
+import { AccentCard, AiMetaNote, Button, ButtonLink, Card, cx, DemoBadge, ErrorState, Field, Input, label, Loading, Notice, Pill, Section, Select, Textarea } from '../components/ui';
+import { FocusBar } from '../components/Layout';
+import { fmtTime, loadVoicePrefs, recordingSegments, ReplayPlayer, useMediaSession, useRecording, VoiceLive, VoiceSetup, type VoicePrefs } from '../components/VoiceInterview';
 import { VoiceTextarea } from '../components/VoiceTextarea';
 import { api } from '../lib/api';
 import { useAction, useMe, useMeta } from '../lib/hooks';
@@ -11,7 +12,7 @@ import { useAction, useMe, useMeta } from '../lib/hooks';
 interface Msg { id: number; seq: number; speaker: 'interviewer' | 'candidate'; kind: string; content: string; topicKey: string | null; difficulty: number | null; inputMode: string | null; rubricCriteria: string[] | null; idealPoints: string[] | null; generatedBy: string | null; options: { maxSelect: number; choices: { key: string; label: string }[] } | null; choices: string[] | null; evaluation: { score: number; criteria: { criterion: string; score: number; comment: string }[]; strengths: string[]; gaps: string[]; evidenceQuotes: string[]; method: string } | null }
 interface Topic { key: string; label: string; kind: string; priority: number; reason: string; covered: boolean; followUps: number }
 interface Report { overallScore: number; rubricBreakdown: { criterion: string; score: number }[]; strengths: string[]; weaknesses: string[]; questionFeedback: { question: string; answerExcerpt: string; score: number; feedback: string; quotes: string[]; topic: string }[]; improvements: string[]; learningTasks: { skillSlug: string; title: string }[]; comparison: { previousSessionId: number; previousScore: number; delta: number } | null; coaching: { summary: string; improvements: string[]; questionTips: { index: number; tip: string; betterStructure: string }[]; nextFocus: string[]; generatedBy: string } | null; profileSuggestions: { interests: string[]; workValues: string[]; taskAffinity: Record<string, number>; goals: string; constraints: string[]; generatedBy: string } | null; caveats: string[] }
-interface Detail { session: { id: number; mode: string; status: string; roundType: string; seniority: string; language: string; durationMinutes: number; answerMode: 'text' | 'voice'; startedAt: string | null; currentDifficulty: number; blueprint: { topics: Topic[]; maxMainQuestions: number; context: { roleName: string; jobTitle?: string; background?: Background } } }; role: { slug: string; name: string } | null; job: { id: number; title: string; company: string; isDemo: boolean } | null; messages: Msg[]; report: Report | null; ai: { configured: boolean; provider: string; model: string | null } }
+interface Detail { session: { id: number; mode: string; status: string; roundType: string; seniority: string; language: string; durationMinutes: number; answerMode: 'text' | 'voice' | 'video'; startedAt: string | null; currentDifficulty: number; blueprint: { topics: Topic[]; maxMainQuestions: number; context: { roleName: string; jobTitle?: string; background?: Background } } }; role: { slug: string; name: string } | null; job: { id: number; title: string; company: string; isDemo: boolean } | null; messages: Msg[]; report: Report | null; ai: { configured: boolean; provider: string; model: string | null } }
 
 export default function InterviewSession() {
   const { id } = useParams();
@@ -32,15 +33,20 @@ export default function InterviewSession() {
   // Voice sessions keep one camera/mic stream from the device check through the whole call.
   const media = useMediaSession();
   const [voicePrefs, setVoicePrefs] = useState<VoicePrefs | null>(() => loadVoicePrefs(Number(id)));
-  if (q.isLoading) return <Loading rows={4} />;
-  if (q.error) return <ErrorState error={q.error} retry={q.refetch} />;
+  useEffect(() => {
+    if (q.data?.session.status === 'completed' || q.data?.session.status === 'abandoned') media.stop();
+  }, [q.data?.session.status, media.stop]);
+  if (q.isLoading) return <div className="p-8"><Loading rows={4} /></div>;
+  if (q.error) return <div className="p-8"><ErrorState error={q.error} retry={q.refetch} /></div>;
   const d = q.data!;
   const s = d.session;
   const awaiting = s.status === 'in_progress' && d.messages.at(-1)?.speaker === 'interviewer';
   const asked = d.messages.filter((m) => m.kind === 'question').length;
   const discovery = s.mode === 'discovery';
   const title = discovery ? 'Career discovery' : `${label(s.roundType)} interview`;
-  const voice = s.answerMode === 'voice' && !discovery;
+  const voice = (s.answerMode === 'voice' || s.answerMode === 'video') && !discovery;
+  // A video session that fell back to microphone only (camera unavailable) runs as a voice call.
+  const callLabel = s.answerMode === 'video' && voicePrefs?.camera !== false ? 'Video interview' : 'Voice interview';
   const voiceLive = voice && s.status === 'in_progress' && !!current && !current.options;
   const langLabel = s.language === 'vi' ? 'Tiếng Việt' : 'English';
   const topicLabel = (key: string | null) => s.blueprint.topics.find((t) => t.key === key)?.label;
@@ -49,10 +55,10 @@ export default function InterviewSession() {
     const history = d.messages.filter((m) => m.id !== current.id && m.content).map((m) => ({ id: m.id, speaker: m.speaker, content: m.content }));
     return (
       <VoiceLive
-        sessionId={s.id} language={s.language} title={`${d.role?.name ?? d.job?.title ?? 'Mock'} · ${title}`} subtitle={`${s.seniority} · ${s.durationMinutes} min · ${langLabel}`}
+        sessionId={s.id} language={s.language} title={`${d.role?.name ?? d.job?.title ?? 'Mock'} · ${callLabel}`} subtitle={`${s.seniority} · ${s.durationMinutes} min · ${langLabel}`} name={me.data?.displayName}
         question={{ id: current.id, content: current.content, kind: current.kind, topicLabel: topicLabel(current.topicKey), rubricCriteria: current.rubricCriteria }}
         questionNumber={Math.max(1, asked)} maxQuestions={Math.max(asked, s.blueprint.maxMainQuestions)} history={history}
-        media={media} prefs={voicePrefs ?? { mode: 'none', voiceURI: null }}
+        media={media} prefs={voicePrefs ?? { mode: 'none', voiceURI: null, camera: s.answerMode === 'video' }}
         sending={send.isPending} sendError={send.error as Error | null}
         feedback={lastFeedback && s.mode === 'focused' ? <Card className="p-5"><div className="mb-2 font-semibold">Last answer · {Math.round(lastFeedback.score * 100)}%</div><ul className="flex flex-col gap-1 text-body-sm">{lastFeedback.criteria.map((c) => <li key={c.criterion}><b>{c.criterion}</b> {c.score}/4 — {c.comment}</li>)}</ul></Card> : null}
         onSubmit={(text) => send.mutate(text)} finishing={finish.isPending} onFinish={() => finish.mutate(undefined)} onAbandon={() => abandon.mutate(undefined)}
@@ -60,75 +66,89 @@ export default function InterviewSession() {
     );
   }
 
+  const done = s.status === 'completed' || s.status === 'abandoned';
+  const context = d.role?.name ?? d.job?.title ?? 'Mock interview';
+
   return (
     <>
-      <Link to="/interviews" className="mb-4 inline-flex items-center gap-1 text-body-sm text-muted hover:text-ink"><ArrowLeft className="size-4" />Interviews</Link>
-      <PageHeader eyebrow={<span className="flex items-center gap-2">{d.role?.name ?? 'Discovery'}{d.job && <> · {d.job.title} — {d.job.company} {d.job.isDemo && <DemoBadge />}</>}</span>} title={title} subtitle={discovery ? `Multiple choice · ${langLabel}` : `${s.seniority} · ${s.durationMinutes} min · ${langLabel} · ${voice ? 'voice call' : `${s.answerMode} answers`}`}
-        actions={s.status === 'in_progress' && <><Button variant="text" icon={<Flag className="size-4" />} loading={finish.isPending} onClick={() => finish.mutate(undefined)}>End & get report</Button><Button variant="text" onClick={() => window.confirm('Abandon this session?') && abandon.mutate(undefined)}>Abandon</Button></>} />
+      <FocusBar back={done ? { to: '/interviews', label: 'All interviews' } : { to: '/dashboard', label: 'Back to dashboard' }}
+        right={s.status === 'in_progress' && <><Button variant="text" icon={<Flag className="size-4" />} loading={finish.isPending} onClick={() => finish.mutate(undefined)}>End & get report</Button><Button variant="text" onClick={() => window.confirm('Abandon this session?') && abandon.mutate(undefined)}>Abandon</Button></>}>
+        {!done && <div className="flex items-center gap-2.5 font-semibold"><Link to="/interviews" className="text-muted hover:text-ink">Mock interviews</Link><span className="text-muted">/</span><span>{voice ? callLabel : title}</span></div>}
+      </FocusBar>
 
-      {s.status === 'planned' && discovery && <BackgroundStep starting={start.isPending} error={start.error as Error | null} onStart={(b) => start.mutate(b)} />}
+      <div className="mx-auto w-full max-w-[1280px] px-4 pt-8 pb-12 md:px-8">
+        {!done && !(s.status === 'planned' && voice) && (
+          <header className="mb-6 flex flex-col gap-1.5">
+            <span className="flex items-center gap-2 text-body-sm font-semibold text-primary-ink">{d.role?.name ?? 'Discovery'}{d.job && <> · {d.job.title} — {d.job.company} {d.job.isDemo && <DemoBadge />}</>}</span>
+            <h1 className="font-display text-[30px] leading-tight font-extrabold tracking-[-0.025em] md:text-[34px]">{title}</h1>
+            <p className="text-muted">{discovery ? `Multiple choice · ${langLabel}` : `${s.seniority} · ${s.durationMinutes} min · ${langLabel} · ${voice ? 'voice call' : `${s.answerMode} answers`}`}</p>
+          </header>
+        )}
 
-      {s.status === 'planned' && voice && (
-        <VoiceSetup
-          sessionId={s.id} language={s.language} name={me.data?.displayName.split(' ')[0]}
-          chips={[d.role?.name ?? d.job?.title ?? 'Mock interview', `${label(s.roundType)} round`, `~${s.durationMinutes} min · up to ${s.blueprint.maxMainQuestions} questions`, langLabel]}
-          topics={s.blueprint.topics} media={media} starting={start.isPending} error={start.error as Error | null}
-          onJoin={(p) => { setVoicePrefs(p); start.mutate(undefined); }}
-        />
-      )}
+        {s.status === 'planned' && discovery && <BackgroundStep starting={start.isPending} error={start.error as Error | null} onStart={(b) => start.mutate(b)} />}
 
-      {s.status === 'planned' && !discovery && !voice && (
-        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-          <Card>
-            <div className="mb-1 text-heading-sm font-semibold">Interview blueprint</div>
-            <p className="mb-4 text-body-sm text-ink-2">Up to {s.blueprint.maxMainQuestions} main questions, highest priority first. Weak answers may get one follow-up; difficulty adapts to your answers.</p>
-            <ol className="flex flex-col gap-2">{s.blueprint.topics.map((t, i) => <li key={t.key} className="flex items-center gap-3 rounded-md border border-line px-3 py-2"><span className="text-caption text-muted">{i + 1}</span><span className="flex-1 font-medium">{t.label}</span><Pill>{label(t.kind)}</Pill><span className="hidden text-caption text-muted md:inline">{t.reason}</span></li>)}</ol>
-          </Card>
-          <AccentCard tone="marigold" className="h-fit">
-            <div className="mb-2 font-semibold">Before you start</div>
-            <ul className="mb-4 flex list-disc flex-col gap-1 pl-5 text-body-sm"><li>Answer as you would in a real interview.</li><li>Model answers stay hidden until the end.</li><li>Use concrete examples: what <i>you</i> did and the result.</li></ul>
-            <Button variant="primary" icon={<Play className="size-4" />} loading={start.isPending} onClick={() => start.mutate(undefined)}>Start interview</Button>
-            {start.error && <p className="mt-2 text-body-sm">{(start.error as Error).message}</p>}
-          </AccentCard>
-        </div>
-      )}
+        {s.status === 'planned' && voice && (
+          <VoiceSetup
+            sessionId={s.id} language={s.language} name={me.data?.displayName.split(' ')[0]} interviewMode={s.answerMode === 'video' ? 'video' : 'voice'}
+            chips={[context, `${label(s.roundType)} round`, `~${s.durationMinutes} min · ${s.blueprint.maxMainQuestions} questions`, langLabel]}
+            topics={s.blueprint.topics} media={media} starting={start.isPending} error={start.error as Error | null}
+            onJoin={(p) => { setVoicePrefs(p); start.mutate(undefined); }}
+          />
+        )}
 
-      {s.status === 'in_progress' && current && (
-        <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
-          <div>
-            <Card className="mb-4">
-              <div className="mb-3 flex flex-wrap items-center gap-2 text-caption text-muted">
-                <Pill tone={current.kind === 'follow_up' ? 'yellow' : 'blue'}>{current.kind === 'follow_up' ? 'Follow-up' : `Question ${asked}`}</Pill>
-                <span>{s.blueprint.topics.find((t) => t.key === current.topicKey)?.label}</span>{current.difficulty != null && <span>· difficulty {current.difficulty}/5</span>}
-                {!current.options && <span className="ml-auto"><AiMetaNote meta={current.generatedBy?.startsWith('ai') ? { mode: 'ai', provider: current.generatedBy.slice(3) } : { mode: 'heuristic', provider: 'heuristic' }} /></span>}
-              </div>
-              <p className="font-serif text-[20px] leading-[1.5]">{current.content}</p>
-              {current.rubricCriteria && <div className="mt-3 flex flex-wrap gap-1.5 text-caption text-muted">You’ll be assessed on: {current.rubricCriteria.map((c) => <Pill key={c}>{c}</Pill>)}</div>}
+        {s.status === 'planned' && !discovery && !voice && (
+          <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+            <Card className="rounded-[24px]">
+              <div className="mb-1 font-display text-[19px] font-bold">Interview blueprint</div>
+              <p className="mb-4 text-body-sm text-muted">Up to {s.blueprint.maxMainQuestions} main questions, highest priority first. Weak answers may get one follow-up; difficulty adapts to your answers.</p>
+              <ol className="flex flex-col gap-2">{s.blueprint.topics.map((t, i) => <li key={t.key} className="flex items-center gap-3 rounded-[14px] border border-line px-3.5 py-2.5"><span className="text-caption font-bold text-muted">{i + 1}</span><span className="flex-1 font-semibold">{t.label}</span><Pill>{label(t.kind)}</Pill><span className="hidden text-caption text-muted md:inline">{t.reason}</span></li>)}</ol>
             </Card>
-            {awaiting && current.options && (
-              <Card>
-                <ChoiceList options={current.options} value={choices} onChange={setChoices} />
-                <details className="mt-4"><summary className="cursor-pointer text-caption text-muted">Add an example or note (optional)</summary><Textarea aria-label="Note" className="mt-2 min-h-16" rows={2} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Anything to add? (optional)" /></details>
-                {send.error && <p className="mt-2 text-body-sm text-vermillion">{(send.error as Error).message}</p>}
-                <div className="mt-3 flex items-center justify-between"><span className="text-caption text-muted">{current.options.maxSelect > 1 ? `${choices.length}/${current.options.maxSelect} selected` : 'Pick one'}</span><Button variant="primary" loading={send.isPending} disabled={!choices.length} onClick={() => send.mutate(undefined)}>Next</Button></div>
-              </Card>
-            )}
-            {awaiting && !current.options && (
-              <Card>
-                <VoiceTextarea value={answer} onChange={setAnswer} language={s.language} rows={8} onModeChange={setInputMode} placeholder="Type or dictate your answer…" />
-                {send.error && <p className="mt-2 text-body-sm text-vermillion">{(send.error as Error).message}</p>}
-                <div className="mt-3 flex items-center justify-between"><span className="text-caption text-muted">{answer.trim().split(/\s+/).filter(Boolean).length} words</span><Button variant="primary" loading={send.isPending} disabled={answer.trim().length < 2} onClick={() => send.mutate(undefined)}>Submit answer</Button></div>
-              </Card>
-            )}
-            {lastFeedback && s.mode === 'focused' && (
-              <Card className="mt-4"><div className="mb-2 font-semibold">Feedback on your last answer · {Math.round(lastFeedback.score * 100)}%</div><ul className="flex flex-col gap-1 text-body-sm">{lastFeedback.criteria.map((c) => <li key={c.criterion}><b>{c.criterion}</b> {c.score}/4 — {c.comment}</li>)}</ul></Card>
-            )}
+            <div className="flex h-fit flex-col gap-3 rounded-[24px] bg-accent-soft p-6">
+              <div className="font-display text-[17px] font-bold text-accent-ink">Before you start</div>
+              <ul className="flex list-disc flex-col gap-1 pl-5 text-body-sm"><li>Answer as you would in a real interview.</li><li>Model answers stay hidden until the end.</li><li>Use concrete examples: what <i>you</i> did and the result.</li></ul>
+              <Button variant="primary" className="self-start" icon={<Play className="size-4" />} loading={start.isPending} onClick={() => start.mutate(undefined)}>Start interview</Button>
+              {start.error && <p className="text-body-sm">{(start.error as Error).message}</p>}
+            </div>
           </div>
-          <TopicProgress topics={s.blueprint.topics} />
-        </div>
-      )}
+        )}
 
-      {(s.status === 'completed' || s.status === 'abandoned') && <><RecordingReplay sessionId={s.id} /><ReportView d={d} /></>}
+        {s.status === 'in_progress' && current && (
+          <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+            <div>
+              <Card className="mb-4 rounded-[24px]">
+                <div className="mb-3 flex flex-wrap items-center gap-2 text-caption text-muted">
+                  <Pill tone={current.kind === 'follow_up' ? 'yellow' : 'blue'}>{current.kind === 'follow_up' ? 'Follow-up' : `Question ${asked}`}</Pill>
+                  <span>{s.blueprint.topics.find((t) => t.key === current.topicKey)?.label}</span>{current.difficulty != null && <span>· difficulty {current.difficulty}/5</span>}
+                  {!current.options && <span className="ml-auto"><AiMetaNote meta={current.generatedBy?.startsWith('ai') ? { mode: 'ai', provider: current.generatedBy.slice(3) } : { mode: 'heuristic', provider: 'heuristic' }} /></span>}
+                </div>
+                <p className="font-display text-[20px] leading-[1.45] font-semibold">{current.content}</p>
+                {current.rubricCriteria && <div className="mt-3 flex flex-wrap gap-1.5 text-caption text-muted">You’ll be assessed on: {current.rubricCriteria.map((c) => <Pill key={c}>{c}</Pill>)}</div>}
+              </Card>
+              {awaiting && current.options && (
+                <Card className="rounded-[24px]">
+                  <ChoiceList options={current.options} value={choices} onChange={setChoices} />
+                  <details className="mt-4"><summary className="cursor-pointer text-caption text-muted">Add an example or note (optional)</summary><Textarea aria-label="Note" className="mt-2 min-h-16" rows={2} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Anything to add? (optional)" /></details>
+                  {send.error && <p className="mt-2 text-body-sm text-vermillion">{(send.error as Error).message}</p>}
+                  <div className="mt-3 flex items-center justify-between"><span className="text-caption text-muted">{current.options.maxSelect > 1 ? `${choices.length}/${current.options.maxSelect} selected` : 'Pick one'}</span><Button variant="primary" loading={send.isPending} disabled={!choices.length} onClick={() => send.mutate(undefined)}>Next</Button></div>
+                </Card>
+              )}
+              {awaiting && !current.options && (
+                <Card className="rounded-[24px]">
+                  <VoiceTextarea value={answer} onChange={setAnswer} language={s.language} rows={8} onModeChange={setInputMode} placeholder="Type or dictate your answer…" />
+                  {send.error && <p className="mt-2 text-body-sm text-vermillion">{(send.error as Error).message}</p>}
+                  <div className="mt-3 flex items-center justify-between"><span className="text-caption text-muted">{answer.trim().split(/\s+/).filter(Boolean).length} words</span><Button variant="primary" loading={send.isPending} disabled={answer.trim().length < 2} onClick={() => send.mutate(undefined)}>Submit answer</Button></div>
+                </Card>
+              )}
+              {lastFeedback && s.mode === 'focused' && (
+                <Card className="mt-4 rounded-[24px]"><div className="mb-2 font-semibold">Feedback on your last answer · {Math.round(lastFeedback.score * 100)}%</div><ul className="flex flex-col gap-1 text-body-sm">{lastFeedback.criteria.map((c) => <li key={c.criterion}><b>{c.criterion}</b> {c.score}/4 — {c.comment}</li>)}</ul></Card>
+              )}
+            </div>
+            <TopicProgress topics={s.blueprint.topics} />
+          </div>
+        )}
+
+        {done && <ReportView d={d} />}
+      </div>
     </>
   );
 }
@@ -227,67 +247,206 @@ function TopicProgress({ topics }: { topics: Topic[] }) {
   );
 }
 
+const toneOf = (v: number | null) => (v == null ? { soft: 'bg-surface-2 text-muted', bar: 'bg-white/30', ink: 'text-muted', stroke: 'var(--cp-line)' }
+  : v >= 80 ? { soft: 'bg-success-soft text-success', bar: 'bg-[#2fb383] dark:bg-[#4dab9a]', ink: 'text-success', stroke: 'var(--cp-success)' }
+  : v >= 70 ? { soft: 'bg-primary-soft text-primary-ink', bar: 'bg-[#7e93f0] dark:bg-[#5a6fe0]', ink: 'text-primary-ink', stroke: 'var(--cp-primary)' }
+  : { soft: 'bg-accent-soft text-accent-ink', bar: 'bg-marigold', ink: 'text-accent-ink', stroke: 'var(--cp-marigold)' });
+const verdict = (v: number) => (v >= 80 ? 'Strong, interview‑ready' : v >= 70 ? 'Solid, nearly interview‑ready' : v >= 55 ? 'Getting there' : 'Early days, keep practising');
+const rubricBar = (v: number) => (v >= 75 ? 'bg-success' : v >= 65 ? 'bg-primary' : 'bg-marigold');
+
+function ScoreRing({ value }: { value: number }) {
+  const c = 2 * Math.PI * 44;
+  return (
+    <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label={`Overall score ${value} of 100`} className="shrink-0">
+      <circle cx="52" cy="52" r="44" fill="none" stroke="var(--cp-surface-2)" strokeWidth="10" />
+      <circle cx="52" cy="52" r="44" fill="none" stroke={toneOf(value).stroke} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${(c * value) / 100} ${c}`} transform="rotate(-90 52 52)" />
+      <text x="52" y="60" textAnchor="middle" fontFamily="Plus Jakarta Sans, sans-serif" fontWeight="800" fontSize="28" fill="var(--cp-ink)">{value}</text>
+    </svg>
+  );
+}
+
 function ReportView({ d }: { d: Detail }) {
   const r = d.report;
+  const s = d.session;
   const apply = useAction(() => api.post('/profile/apply-discovery', { interests: r?.profileSuggestions?.interests, workValues: r?.profileSuggestions?.workValues, taskAffinity: r?.profileSuggestions?.taskAffinity }), [['profile'], ['matching']]);
-  if (!r) return <Notice tone="warn">This session was abandoned before a report was generated.</Notice>;
+  const recording = useRecording(s.id);
+  const [sel, setSel] = useState(0);
   const pairs = d.messages.filter((m) => m.speaker === 'interviewer').map((q) => ({ q, a: d.messages.find((m) => m.seq === q.seq + 1) }));
   const questionnaire = pairs.some((p) => p.q.options);
+  const heading = `${d.role?.name ?? d.job?.title ?? 'Mock interview'} · ${label(s.roundType)} round`;
+  const when = s.startedAt ? new Date(s.startedAt) : null;
+  const takes = recording.takes;
+  const rec = takes[0] ?? null;
+  const metaLine = [when && when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), when && when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }), rec ? (takes.some((r) => r.kind === 'video') ? 'Video + audio' : 'Audio') : s.answerMode !== 'text' ? `${s.answerMode === 'video' ? 'Video' : 'Voice'}, not recorded` : 'Text answers'].filter(Boolean).join(' · ');
+
+  if (!r) return (
+    <div className="flex flex-col gap-4">
+      <h1 className="font-display text-[30px] font-extrabold tracking-[-0.025em] md:text-[34px]">{heading}</h1>
+      <Notice tone="warn">This session was abandoned before a report was generated.</Notice>
+    </div>
+  );
+
+  if (questionnaire) return <DiscoveryReport d={d} apply={apply} />;
+
+  const rows = pairs.map(({ q, a }, i) => {
+    const fb = r.questionFeedback.find((f) => f.question === q.content);
+    const ev = a?.evaluation ?? null;
+    const tip = r.coaching?.questionTips.find((t) => t.index === i + 1);
+    const mainNo = pairs.filter((p) => p.q.kind !== 'follow_up' && p.q.seq <= q.seq).length;
+    const score = fb?.score ?? (ev ? Math.round(ev.score * 100) : null);
+    const topic = fb?.topic ?? s.blueprint.topics.find((t) => t.key === q.topicKey)?.label ?? 'Question';
+    const words = a?.content.trim().split(/\s+/).filter(Boolean).length ?? 0;
+    return {
+      q, a, fb, ev, tip, score, topic, words,
+      tag: q.kind === 'follow_up' ? `Q${mainNo} follow‑up` : `Q${mainNo}`,
+      good: ev?.strengths.join(' ') || fb?.feedback || 'No clear strengths were identified for this answer.',
+      improve: tip?.tip || ev?.gaps.join(' ') || 'Add one concrete example with a measurable result.',
+      structure: tip?.betterStructure || (q.idealPoints?.length ? `A strong answer would cover: ${q.idealPoints.join(' · ')}` : ''),
+      caption: (fb?.answerExcerpt || a?.content || '').slice(0, 110),
+    };
+  });
+  const cur = rows[Math.min(sel, rows.length - 1)];
+  const segs = recordingSegments(takes, rows.map((x) => x.q.id));
+  const aiGraded = rows.some((x) => x.ev?.method?.startsWith('ai'));
+  const grader = r.coaching?.generatedBy ?? rows.find((x) => x.ev?.method)?.ev?.method ?? null;
+  const overall = Math.round(r.overallScore);
+  const gradedBy = aiGraded ? `AI graded${grader ? ` (${grader.replace(/^ai[:\s-]*/i, '')})` : ''}` : 'Heuristic grading';
+
   return (
-    <>
-      {!questionnaire && <div className="mb-8 grid gap-4 md:grid-cols-3">
-        <AccentCard tone="midnight"><div className="text-body-sm text-white/70">Practice score</div><div className="text-[56px] leading-none font-semibold tracking-tight">{Math.round(r.overallScore)}</div>
-          {r.comparison && <div className="mt-2 flex items-center gap-1 text-body-sm">{r.comparison.delta >= 0 ? <TrendingUp className="size-4 text-teal" /> : <TrendingDown className="size-4 text-coral" />}{r.comparison.delta >= 0 ? '+' : ''}{r.comparison.delta} vs <Link to={`/interviews/${r.comparison.previousSessionId}`} className="underline">previous comparable session</Link> ({r.comparison.previousScore})</div>}
-        </AccentCard>
-        <Card className="md:col-span-2"><div className="mb-3 font-semibold">Rubric breakdown</div><div className="grid gap-3 sm:grid-cols-2">{r.rubricBreakdown.map((b) => <div key={b.criterion}><div className="flex justify-between text-body-sm"><span>{b.criterion}</span><span className="text-muted">{b.score}</span></div><ScoreBar value={b.score} className="mt-1" /></div>)}</div></Card>
-      </div>}
-      {r.caveats.map((c) => <Notice key={c} tone="warn" className="mb-3">{c}</Notice>)}
-      {r.coaching && (
-        <AccentCard tone="tint" className="mb-8">
-          <div className="mb-2 flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-marigold" />AI coaching <span className="text-caption font-normal text-muted">· {r.coaching.generatedBy} · does not change your score</span></div>
-          <p className="mb-3 font-serif text-[17px] leading-relaxed">{r.coaching.summary}</p>
-          <ul className="mb-3 flex flex-col gap-1 text-body-sm">{r.coaching.improvements.map((i) => <li key={i}>→ {i}</li>)}</ul>
-          {r.coaching.nextFocus.length > 0 && <div className="flex flex-wrap items-center gap-1.5 text-body-sm">Focus next: {r.coaching.nextFocus.map((f) => <Pill key={f} tone="blue">{f}</Pill>)}</div>}
-        </AccentCard>
-      )}
-      {d.session.blueprint.context.background && <BackgroundSummary b={d.session.blueprint.context.background} />}
-      {questionnaire && r.profileSuggestions && <DiscoverySummary suggestions={r.profileSuggestions} />}
-      {r.profileSuggestions && (
-        <Card className="mb-8">
-          <div className="mb-2 font-semibold">Suggested profile updates</div>
-          <p className="mb-3 text-body-sm text-ink-2">Extracted from what you said — review before applying.</p>
-          <div className="flex flex-wrap gap-1.5 text-body-sm">{r.profileSuggestions.interests.map((i) => <Pill key={i} tone="blue">{i}</Pill>)}{r.profileSuggestions.workValues.map((v) => <Pill key={v} tone="yellow">{v}</Pill>)}{Object.entries(r.profileSuggestions.taskAffinity).map(([k, v]) => <Pill key={k}>{k}: {v}/5</Pill>)}</div>
-          {r.profileSuggestions.constraints.length > 0 && <ul className="mt-3 list-disc pl-5 text-body-sm text-ink-2">{r.profileSuggestions.constraints.map((c) => <li key={c}>{c}</li>)}</ul>}
-          <div className="mt-4 flex items-center gap-3"><Button variant="primary" loading={apply.isPending} onClick={() => apply.mutate(undefined)}>Apply to my profile</Button>{apply.isSuccess && <span className="text-body-sm text-teal">Applied — <Link to="/matching" className="underline">see role matches</Link></span>}</div>
-        </Card>
-      )}
-      {!questionnaire && <div className="mb-8 grid gap-4 md:grid-cols-2">
-        <Card><div className="mb-2 font-semibold text-teal">Strengths</div><ul className="list-disc pl-5 text-body-sm">{r.strengths.length ? r.strengths.map((s) => <li key={s}>{s}</li>) : <li className="text-muted">None identified with confidence.</li>}</ul></Card>
-        <Card><div className="mb-2 font-semibold text-vermillion">To improve</div><ul className="list-disc pl-5 text-body-sm">{r.weaknesses.map((s) => <li key={s}>{s}</li>)}</ul>{r.improvements.length > 0 && <ul className="mt-3 flex flex-col gap-1 border-t border-line pt-3 text-body-sm">{r.improvements.map((s) => <li key={s}>→ {s}</li>)}</ul>}</Card>
-      </div>}
-      {r.learningTasks.length > 0 && <Card className="mb-8"><div className="mb-2 font-semibold">Recommended learning tasks</div><ul className="flex flex-col gap-1 text-body-sm">{r.learningTasks.map((t) => <li key={t.skillSlug}>{t.title}</li>)}</ul><div className="mt-3 flex gap-2"><ButtonLink to="/learning" variant="ghost">Open learning plan</ButtonLink><ButtonLink to="/assessments" variant="text">Take an assessment</ButtonLink></div></Card>}
-      <Section title={questionnaire ? 'Your answers' : 'Transcript & question-by-question feedback'}>
-        <div className="flex flex-col gap-4">
-          {pairs.map(({ q, a }, pairIndex) => {
-            const tip = r.coaching?.questionTips.find((t) => t.index === pairIndex + 1);
-            const mainNo = pairs.filter((p) => p.q.kind !== 'follow_up' && p.q.seq <= q.seq).length;
-            const fb = r.questionFeedback.find((f) => f.question === q.content);
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <span className="flex flex-wrap items-center gap-2 text-body-sm text-muted">{metaLine} · {gradedBy}{d.job?.isDemo && <DemoBadge />}</span>
+          <h1 className="font-display text-[30px] leading-tight font-extrabold tracking-[-0.025em] md:text-[34px]">{heading}</h1>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
+          {takes.length === 1 && <Button variant="outline" icon={<Download className="size-[18px]" />} onClick={() => recording.download(takes[0])}>Download</Button>}
+          {rec && <Button variant="outline" icon={<Trash2 className="size-[18px]" />} onClick={() => void recording.remove()}>Delete recording</Button>}
+          <ButtonLink to={`/interviews/new?mode=focused${d.role ? `&role=${d.role.slug}` : ''}&round=${s.roundType}`} variant="primary" icon={<Target className="size-[18px]" />}>Practise weak spots</ButtonLink>
+        </div>
+      </div>
+      {r.caveats.map((c) => <Notice key={c} tone="warn">{c}</Notice>)}
+
+      <section aria-label="Summary" className="card flex flex-wrap items-center gap-8 rounded-[24px] px-5 py-6 sm:px-7">
+        <div className="flex flex-[1_1_300px] items-center gap-[18px]">
+          <ScoreRing value={overall} />
+          <div className="flex flex-col gap-1.5">
+            <span className="font-display text-[22px] font-bold">{verdict(overall)}</span>
+            {r.comparison && <span className="text-body-sm text-muted">{r.comparison.delta >= 0 ? '+' : ''}{r.comparison.delta} since your <Link to={`/interviews/${r.comparison.previousSessionId}`} className="underline underline-offset-2">last {label(s.roundType).toLowerCase()} round</Link></span>}
+          </div>
+        </div>
+        <div className="grid min-w-0 flex-[2_1_420px] grid-cols-1 gap-x-10 gap-y-[18px] sm:grid-cols-2">
+          {r.rubricBreakdown.map((b) => (
+            <div key={b.criterion} className="flex flex-col gap-2">
+              <div className="flex justify-between gap-3 text-body-sm font-medium"><span>{b.criterion}</span><span className="font-bold tabular-nums">{b.score}</span></div>
+              <span className="block h-2 rounded-full bg-surface-2"><span className={cx('block h-2 rounded-full', rubricBar(b.score))} style={{ width: `${b.score}%` }} /></span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+          <ReplayPlayer recording={recording} questionIds={rows.map((x) => x.q.id)} labels={rows.map((x) => `${x.tag} · ${x.topic}`)} tones={rows.map((x) => toneOf(x.score).bar)} caption={cur?.caption} selected={sel} onSelect={setSel} />
+          {!rec && s.answerMode !== 'text' && <Notice>No recording was saved for this session in this browser, so only the transcript and feedback are shown.</Notice>}
+          {cur && (
+            <section aria-label="Feedback for this answer" className="card flex flex-col gap-[18px] rounded-[24px] p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex max-w-[720px] flex-col gap-1.5">
+                  <span className="text-[13px] font-bold text-primary-ink">{cur.tag.replace('Q', 'Question ')} · {cur.topic}</span>
+                  <h2 className="font-display text-[20px] leading-[1.35] font-bold">{cur.q.content}</h2>
+                </div>
+                {cur.score != null && <span className={cx('rounded-full px-3.5 py-1.5 font-display text-[18px] font-extrabold', toneOf(cur.score).soft)}>{cur.score}/100</span>}
+              </div>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3.5">
+                <div className="flex flex-col gap-1.5 rounded-[16px] bg-success-soft p-4"><span className="font-bold text-success">What went well</span><span className="leading-normal">{cur.good}</span></div>
+                <div className="flex flex-col gap-1.5 rounded-[16px] bg-accent-soft p-4"><span className="font-bold text-accent-ink">Try next time</span><span className="leading-normal">{cur.improve}</span></div>
+              </div>
+              {cur.structure && <div className="flex flex-col gap-2 rounded-[16px] bg-surface-2 p-4"><span className="font-bold">Stronger structure</span><span className="leading-[1.6] text-muted">{cur.structure}</span></div>}
+              <details className="rounded-[16px] border border-line p-4">
+                <summary className="cursor-pointer font-semibold">Your answer{cur.a?.inputMode === 'voice' && <span className="ml-2 text-caption font-normal text-muted">transcribed from voice</span>}</summary>
+                {cur.a?.content ? <p className="mt-2 text-body-sm leading-relaxed whitespace-pre-wrap text-ink-2">{cur.a.content}</p> : <p className="mt-2 text-body-sm text-muted">Not answered.</p>}
+                {cur.fb && cur.fb.quotes.length > 0 && <div className="mt-2 flex flex-col gap-1">{cur.fb.quotes.map((qt) => <div key={qt} className="flex items-start gap-1.5 text-caption text-muted italic"><Quote className="size-3 shrink-0" />“{qt}”</div>)}</div>}
+              </details>
+            </section>
+          )}
+          {r.coaching && (
+            <section className="flex flex-col gap-2 rounded-[24px] bg-primary-soft p-6">
+              <div className="flex items-center gap-2 font-bold text-primary-ink"><Sparkles className="size-4" />Coach’s summary <span className="text-caption font-normal text-muted">· does not change your score</span></div>
+              <p className="leading-relaxed">{r.coaching.summary}</p>
+              {r.coaching.nextFocus.length > 0 && <div className="flex flex-wrap items-center gap-1.5 text-body-sm">Focus next: {r.coaching.nextFocus.map((f) => <Pill key={f} tone="blue">{f}</Pill>)}</div>}
+            </section>
+          )}
+          {r.profileSuggestions && <ProfileSuggestions r={r} apply={apply} />}
+        </div>
+
+        <aside aria-label="Questions" className="card flex min-w-0 flex-[1_1_320px] flex-col gap-2 rounded-[24px] p-5">
+          <h2 className="mb-1.5 font-display text-[17px] font-bold">Questions</h2>
+          {rows.map((x, i) => {
+            const on = i === sel;
+            const seg = segs.find((x) => x.row === i);
             return (
-              <Card key={q.id}>
-                <div className="mb-2 flex flex-wrap items-center gap-2 text-caption text-muted"><Pill tone={q.kind === 'follow_up' ? 'yellow' : 'blue'}>{q.kind === 'follow_up' ? 'Follow-up' : `Q${mainNo}`}</Pill>{fb && <span>{fb.topic}</span>}{a?.inputMode === 'voice' && <Pill>voice</Pill>}{fb && !q.options && <span className="ml-auto text-[18px] font-semibold text-ink">{fb.score}</span>}</div>
-                <p className="mb-3 font-medium">{q.content}</p>
-                {a?.choices && <div className="mb-3 flex flex-wrap gap-1.5">{a.choices.map((k) => <Pill key={k} tone="blue">{q.options?.choices.find((c) => c.key === k)?.label ?? k}</Pill>)}</div>}
-                {a ? a.content && <p className="mb-3 whitespace-pre-wrap rounded-md bg-surface-2 p-3 text-body-sm">{a.content}</p> : <p className="mb-3 text-body-sm text-muted">Not answered.</p>}
-                {fb && !q.options && <p className="text-body-sm text-ink-2">{fb.feedback}</p>}
-                {fb && fb.quotes.length > 0 && <div className="mt-2 flex flex-col gap-1">{fb.quotes.map((qt) => <div key={qt} className="flex items-start gap-1.5 text-caption italic text-muted"><Quote className="size-3 shrink-0" />“{qt}”</div>)}</div>}
-                {tip && <div className="mt-3 rounded-md bg-sky-tint p-3 text-body-sm dark:bg-primary-soft"><div className="mb-1 flex items-center gap-1 font-medium"><Sparkles className="size-3.5 text-marigold" />Coach tip</div><p>{tip.tip}</p>{tip.betterStructure && <p className="mt-1 text-ink-2"><b>Stronger structure:</b> {tip.betterStructure}</p>}</div>}
-                {q.idealPoints && q.idealPoints.length > 0 && <div className="mt-3 border-t border-line pt-3 text-body-sm"><span className="font-medium">A strong answer would cover:</span> {q.idealPoints.join(' · ')}</div>}
-              </Card>
+              <button key={x.q.id} onClick={() => setSel(i)} aria-pressed={on} className={cx('flex min-h-16 cursor-pointer items-center gap-3 rounded-[14px] border-2 px-3 py-2.5 text-left text-[15px]', on ? 'border-primary bg-primary-soft' : 'border-transparent bg-surface hover:bg-surface-2')}>
+                <span className={cx('inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] text-[13px] font-extrabold', toneOf(x.score).soft)}>{x.score ?? '–'}</span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate font-semibold">{x.tag} · {x.topic}</span>
+                  <span className="text-[13px] text-muted">{seg ? `${takes.length > 1 ? `Part ${seg.take} · ` : ''}${fmtTime(seg.t)} · ${fmtTime(seg.end - seg.t)}` : `${x.words} words`}</span>
+                </span>
+                <Play className="size-4 shrink-0 fill-current text-muted" aria-hidden />
+              </button>
             );
           })}
-        </div>
-      </Section>
-    </>
+          {r.learningTasks.length > 0 && (
+            <div className="mt-2 flex flex-col gap-2 rounded-[16px] bg-primary-soft p-4">
+              <span className="font-bold text-primary-ink">Recommended for your learning plan</span>
+              <span className="text-body-sm leading-normal">{r.learningTasks.map((t) => t.title).join(' · ')}</span>
+              <Link to="/learning" className="text-body-sm font-semibold text-primary-ink">Open learning plan →</Link>
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function ProfileSuggestions({ r, apply }: { r: Report; apply: { isPending: boolean; isSuccess: boolean; mutate: (v: undefined) => void } }) {
+  const p = r.profileSuggestions!;
+  return (
+    <Card className="rounded-[24px]">
+      <div className="mb-2 font-display text-[17px] font-bold">Suggested profile updates</div>
+      <p className="mb-3 text-body-sm text-muted">Extracted from what you said — review before applying.</p>
+      <div className="flex flex-wrap gap-1.5 text-body-sm">{p.interests.map((i) => <Pill key={i} tone="blue">{i}</Pill>)}{p.workValues.map((v) => <Pill key={v} tone="yellow">{v}</Pill>)}{Object.entries(p.taskAffinity).map(([k, v]) => <Pill key={k}>{k}: {v}/5</Pill>)}</div>
+      {p.constraints.length > 0 && <ul className="mt-3 list-disc pl-5 text-body-sm text-ink-2">{p.constraints.map((c) => <li key={c}>{c}</li>)}</ul>}
+      <div className="mt-4 flex items-center gap-3"><Button variant="primary" loading={apply.isPending} onClick={() => apply.mutate(undefined)}>Apply to my profile</Button>{apply.isSuccess && <span className="text-body-sm font-semibold text-success">Applied — <Link to="/matching" className="underline">see role matches</Link></span>}</div>
+    </Card>
+  );
+}
+
+/** Career discovery (multiple choice) keeps a simpler report: insights, suggested profile updates and the answers. */
+function DiscoveryReport({ d, apply }: { d: Detail; apply: { isPending: boolean; isSuccess: boolean; mutate: (v: undefined) => void } }) {
+  const r = d.report!;
+  const pairs = d.messages.filter((m) => m.speaker === 'interviewer').map((q) => ({ q, a: d.messages.find((m) => m.seq === q.seq + 1) }));
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-1.5">
+        <span className="text-body-sm font-semibold text-primary-ink">Career discovery</span>
+        <h1 className="font-display text-[30px] font-extrabold tracking-[-0.025em] md:text-[34px]">Your discovery results</h1>
+      </header>
+      {r.caveats.map((c) => <Notice key={c} tone="warn">{c}</Notice>)}
+      {d.session.blueprint.context.background && <BackgroundSummary b={d.session.blueprint.context.background} />}
+      {r.profileSuggestions && <DiscoverySummary suggestions={r.profileSuggestions} />}
+      {r.profileSuggestions && <ProfileSuggestions r={r} apply={apply} />}
+      <section className="flex flex-col gap-3">
+        <h2 className="font-display text-[19px] font-bold">Your answers</h2>
+        {pairs.map(({ q, a }) => (
+          <Card key={q.id} className="rounded-[20px]">
+            <p className="mb-3 font-semibold">{q.content}</p>
+            {a?.choices && <div className="mb-2 flex flex-wrap gap-1.5">{a.choices.map((k) => <Pill key={k} tone="blue">{q.options?.choices.find((c) => c.key === k)?.label ?? k}</Pill>)}</div>}
+            {a ? a.content && <p className="rounded-[12px] bg-surface-2 p-3 text-body-sm whitespace-pre-wrap">{a.content}</p> : <p className="text-body-sm text-muted">Not answered.</p>}
+          </Card>
+        ))}
+      </section>
+    </div>
   );
 }
 

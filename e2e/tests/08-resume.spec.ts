@@ -23,7 +23,7 @@ test.describe('CV builder', () => {
     await page.getByRole('button', { name: 'Revert to source' }).first().click();
     await page.getByRole('textbox', { name: 'Version note' }).fill('Reverted invented metric');
     await page.getByRole('button', { name: 'Save as v2' }).click();
-    await expect(page.getByText(/Tailored CV · v2/)).toBeVisible();
+    await expect(page.getByText(/v2 saved/)).toBeVisible();
     await expect(page.getByText(/need your confirmation/)).toHaveCount(0);
     await page.getByRole('tab', { name: /Versions/ }).click();
     await expect(page.getByText('Reverted invented metric')).toBeVisible();
@@ -36,20 +36,20 @@ test.describe('CV builder', () => {
     await page.goto(`/resume/${cv.resume.id}`);
     await page.getByRole('button', { name: 'Lock bullet' }).first().click();
     await page.getByRole('button', { name: 'Save as v2' }).click();
-    await expect(page.getByText(/· v2/)).toBeVisible();
-    await page.getByRole('button', { name: 'Regenerate (keeps locked)' }).click();
-    await expect(page.getByText(/· v3/)).toBeVisible();
+    await expect(page.getByText(/v2 saved/)).toBeVisible();
+    await page.getByRole('button', { name: /tailor to job/ }).click();
+    await expect(page.getByText(/v3 saved/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Unlock bullet' }).first()).toBeVisible();
     await page.getByRole('tab', { name: /Versions/ }).click();
     await page.getByRole('button', { name: 'Restore version 1' }).click();
-    await expect(page.getByText(/· v4/)).toBeVisible();
+    await expect(page.getByText(/v4 saved/)).toBeVisible();
   });
 
   test('TC-CV-04 export to PDF and DOCX', async ({ page }) => {
     await signUp(page, { sample: true });
     const cv = await api(page, 'post', '/api/resumes', { kind: 'master' });
     await page.goto(`/resume/${cv.resume.id}`);
-    const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF' }).click()]);
+    const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export PDF' }).click()]);
     expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
     const [docx] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'DOCX' }).click()]);
     expect(docx.suggestedFilename()).toMatch(/\.docx$/);
@@ -68,7 +68,8 @@ test.describe('CV builder', () => {
     await signUp(page, { sample: true });
     const cv = await api(page, 'post', '/api/resumes', { kind: 'master' });
     await page.goto(`/resume/${cv.resume.id}`);
-    await page.getByRole('button', { name: 'Add bullet' }).nth(1).click();
+    await page.getByRole('region', { name: 'Editor' }).getByRole('button', { name: /^Experience/ }).first().click();
+    await page.getByRole('button', { name: 'Add bullet' }).first().click();
     await page.getByRole('textbox', { name: 'Bullet text' }).last().fill('Led a team of 12 engineers');
     await page.getByRole('button', { name: 'Save as v2' }).click();
     await expect(page.getByText(/need your confirmation/)).toBeVisible();
