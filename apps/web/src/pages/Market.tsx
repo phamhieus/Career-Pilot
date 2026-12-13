@@ -58,7 +58,7 @@ export default function Market() {
 
   return (
     <>
-      <PageHeader eyebrow="Explore" title="Job" highlight="market" subtitle="Historical observations, current signals and forecast scenarios are kept separate. Everything reflects ingested sources only. Click any bar, figure or tag for details." />
+      <PageHeader eyebrow="Explore" title="Job market" subtitle="Historical observations, current signals and forecast scenarios are kept separate. Everything reflects ingested sources only. Click any bar, figure or tag for details." />
       <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
         <Select aria-label="Role" className="md:w-60" value={role} onChange={(e) => setRole(e.target.value)}><option value="">All roles</option>{meta.data?.roles.map((r) => <option key={r.slug} value={r.slug}>{r.name}</option>)}</Select>
         <Select aria-label="Market" className="md:w-44" value={market} onChange={(e) => setMarket(e.target.value)}><option value="">All markets</option>{['vietnam', 'singapore', 'japan', 'remote', 'global'].map((m) => <option key={m} value={m}>{m}</option>)}</Select>
@@ -213,9 +213,9 @@ function DrillModal({ drill, filters, onClose, onDrill }: { drill: Drill; filter
         <div className="flex flex-col gap-5">
           <p className="text-body-sm text-ink-2">{d.description}</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-md bg-surface-2 p-3"><Stat label="Postings" value={d.count} /></div>
-            <div className="rounded-md bg-surface-2 p-3"><Stat label="Share" value={`${d.share}%`} hint={`of ${d.base}`} /></div>
-            {d.detail.map((x) => <div key={x.label} className="rounded-md bg-surface-2 p-3"><Stat label={x.label} value={x.value} /></div>)}
+            <div className="rounded-[12px] bg-surface-2 p-3"><Stat label="Postings" value={d.count} /></div>
+            <div className="rounded-[12px] bg-surface-2 p-3"><Stat label="Share" value={`${d.share}%`} hint={`of ${d.base}`} /></div>
+            {d.detail.map((x) => <div key={x.label} className="rounded-[12px] bg-surface-2 p-3"><Stat label={x.label} value={x.value} /></div>)}
           </div>
           {d.count > 0 && (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -242,7 +242,7 @@ function DrillModal({ drill, filters, onClose, onDrill }: { drill: Drill; filter
           <div>
             <div className="mb-1.5 text-caption text-muted">{d.count > d.postings.length ? `Most recently seen ${d.postings.length} of ${d.count} postings` : 'Postings'}</div>
             {d.postings.length ? (
-              <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
+              <ul className="flex flex-col divide-y divide-line rounded-[12px] border border-line">
                 {d.postings.map((p) => (
                   <li key={p.id}>
                     <Link to={`/jobs/${p.id}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-body-sm hover:bg-surface-2">

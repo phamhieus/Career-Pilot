@@ -52,7 +52,7 @@ export default function ApplicationDetail() {
       <Card className="mb-6">
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Stage">
           {STAGES.map((st, i) => (
-            <button key={st} disabled={change.isPending} onClick={() => (st === 'closed' ? setClosing({ id: a.id }) : st !== a.stage && change.mutate({ id: a.id, stage: st }))} className={cx('rounded-full px-3 py-1 text-body-sm font-medium transition-colors', st === a.stage ? 'bg-primary text-white' : i < stageIdx ? 'bg-sky-tint text-primary-ink dark:bg-primary-soft dark:text-primary' : 'bg-black/[0.04] text-muted hover:text-ink dark:bg-white/5')}>{label(st)}</button>
+            <button key={st} disabled={change.isPending} onClick={() => (st === 'closed' ? setClosing({ id: a.id }) : st !== a.stage && change.mutate({ id: a.id, stage: st }))} className={cx('rounded-full px-3 py-1 text-body-sm font-medium transition-colors', st === a.stage ? 'bg-primary text-white' : i < stageIdx ? 'bg-primary-soft text-primary-ink' : 'bg-surface-2 text-muted hover:text-ink')}>{label(st)}</button>
           ))}
           {a.outcome && <Pill tone={a.outcome === 'accepted' ? 'green' : 'red'} className="ml-2">Outcome: {label(a.outcome)}</Pill>}
         </div>
@@ -99,7 +99,7 @@ export default function ApplicationDetail() {
           <Section title="Timeline">
             <ol className="relative flex flex-col gap-4 border-l border-line pl-5">
               {d.events.map((e) => (
-                <li key={e.id} className="relative"><span className="absolute top-1.5 -left-[25px] size-2.5 rounded-full bg-signal-blue" />
+                <li key={e.id} className="relative"><span className="absolute top-1.5 -left-[25px] size-2.5 rounded-full bg-primary" />
                   <div className="text-body-sm"><span className="font-medium">{label(e.type)}</span>{e.fromStage && e.toStage && <span className="text-ink-2"> · {label(e.fromStage)} → {label(e.toStage)}</span>}</div>
                   {e.note && <div className="text-body-sm text-ink-2">{e.note}</div>}
                   <div className="text-caption text-muted">{new Date(e.at).toLocaleString()}</div>

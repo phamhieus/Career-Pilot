@@ -55,13 +55,13 @@ export default function JobDetail() {
               <ul className="mt-4 flex flex-col gap-1 text-body-sm text-ink-2">{match.scoreExplanation.map((e) => <li key={e}>{e}</li>)}</ul>
             </Card>
             {match.criticalGaps.length > 0 && (
-              <div className="mb-4 rounded-lg bg-coral/10 p-5">
-                <div className="mb-2 flex items-center gap-2 font-semibold"><AlertTriangle className="size-4 text-coral" />Critical gaps</div>
+              <div className="mb-4 rounded-[18px] bg-rec-soft p-5">
+                <div className="mb-2 flex items-center gap-2 font-semibold"><AlertTriangle className="size-4 text-vermillion" />Critical gaps</div>
                 <ul className="flex flex-col gap-1 text-body-sm">{match.criticalGaps.map((g) => <li key={g.label}><b>{g.label}</b> — {g.reason}</li>)}</ul>
               </div>
             )}
             {match.unknownRequirements.length > 0 && (
-              <div className="mb-4 rounded-lg bg-marigold/15 p-5">
+              <div className="mb-4 rounded-[18px] bg-accent-soft p-5">
                 <div className="mb-2 flex items-center gap-2 font-semibold"><CircleHelp className="size-4" />Unknown — needs evidence</div>
                 <ul className="flex flex-col gap-1 text-body-sm">{match.unknownRequirements.map((g) => <li key={g.label}><b>{g.label}</b> — {g.reason}</li>)}</ul>
               </div>
@@ -109,7 +109,7 @@ export default function JobDetail() {
           </Card>
           {match.recommendedAssessments.length > 0 && (
             <Card>
-              <div className="mb-2 flex items-center gap-2 font-semibold"><ClipboardCheck className="size-4 text-teal" />Recommended assessments</div>
+              <div className="mb-2 flex items-center gap-2 font-semibold"><ClipboardCheck className="size-4 text-success" />Recommended assessments</div>
               <ul className="mb-3 flex flex-col gap-2 text-body-sm">{match.recommendedAssessments.map((a) => <li key={a.skillSlug}><b>{a.skillName}</b><div className="text-caption text-muted">{a.reason}</div></li>)}</ul>
               <Button variant="ghost" loading={assess.isPending} onClick={() => assess.mutate(match.recommendedAssessments.map((a) => a.skillSlug))}>Start assessment (top 3)</Button>
             </Card>
@@ -117,7 +117,7 @@ export default function JobDetail() {
           {match.roadmapNodes.length > 0 && (
             <Card>
               <div className="mb-2 flex items-center gap-2 font-semibold"><Map className="size-4 text-primary" />Roadmap nodes for your gaps</div>
-              <div className="flex flex-wrap gap-1.5">{match.roadmapNodes.map((n) => <Link key={n.roleSlug + n.nodeKey} to={`/roadmap/${n.roleSlug}`} className="rounded-full bg-sky-tint px-2.5 py-0.5 text-caption text-primary-ink dark:bg-primary-soft dark:text-primary">{n.label}</Link>)}</div>
+              <div className="flex flex-wrap gap-1.5">{match.roadmapNodes.map((n) => <Link key={n.roleSlug + n.nodeKey} to={`/roadmap/${n.roleSlug}`} className="rounded-full bg-primary-soft px-2.5 py-0.5 text-caption font-semibold text-primary-ink">{n.label}</Link>)}</div>
             </Card>
           )}
           {role && <Card><div className="text-body-sm">Normalized role: <Link to={`/atlas/${role.slug}`} className="font-medium text-primary">{role.name}</Link></div></Card>}

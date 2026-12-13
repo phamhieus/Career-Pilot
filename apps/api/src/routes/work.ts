@@ -53,7 +53,7 @@ export function workRoutes(app: FastifyInstance, ctx: AppContext) {
     const body = parse(z.object({
       mode: z.enum(['discovery', 'skill_verification', 'job_specific', 'focused']), roleSlug: z.string().max(80).optional(), jobId: z.number().int().optional(),
       seniority: z.enum(['intern', 'junior', 'middle', 'senior', 'lead']).optional(), roundType: z.enum(['hr', 'technical', 'case', 'system_design', 'leadership', 'mixed']).optional(),
-      language: z.enum(['en', 'vi']).optional(), durationMinutes: z.number().int().min(5).max(60).optional(), answerMode: z.enum(['text', 'voice']).optional(), focusSkills: z.array(z.string().max(80)).max(5).optional(),
+      language: z.enum(['en', 'vi']).optional(), durationMinutes: z.number().int().min(5).max(60).optional(), answerMode: z.enum(['text', 'voice', 'video']).optional(), focusSkills: z.array(z.string().max(80)).max(5).optional(),
     }), req.body);
     return interviews.createSession(await uc(req), requireUser(req).id, body);
   });
@@ -86,6 +86,7 @@ export function workRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post('/api/resumes/:id/versions', async (req) => resume.saveResumeVersion(await uc(req), requireUser(req).id, idParam(req), parse(z.object({ content: z.unknown(), note: z.string().max(200).optional(), template: z.string().max(20).optional(), title: z.string().max(160).optional(), language: z.enum(['en', 'vi']).optional() }), req.body)));
   app.get('/api/resumes/:id/versions/:versionId', async (req) => resume.getResume(await uc(req), requireUser(req).id, idParam(req), idParam(req, 'versionId')));
   app.post('/api/resumes/:id/versions/:versionId/restore', async (req) => resume.restoreVersion(await uc(req), requireUser(req).id, idParam(req), idParam(req, 'versionId')));
+  app.post('/api/resumes/:id/duplicate', async (req) => resume.duplicateResume(await uc(req), requireUser(req).id, idParam(req)));
   app.post('/api/resumes/:id/regenerate', async (req) => resume.regenerateTailored(await uc(req), requireUser(req).id, idParam(req)));
   app.delete('/api/resumes/:id', async (req) => { await resume.deleteResume(await uc(req), requireUser(req).id, idParam(req)); return { ok: true }; });
   app.get('/api/resumes/:id/export', async (req, reply) => {

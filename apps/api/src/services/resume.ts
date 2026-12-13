@@ -287,6 +287,17 @@ export async function restoreVersion(ctx: AppContext, userId: number, resumeId: 
   return insertVersion(ctx, resume, v.content, `Restored version ${v.versionNo}`, 'user', null);
 }
 
+/** Copies a CV's current version into a new CV (same kind, job, template and language), to branch off safely. */
+export async function duplicateResume(ctx: AppContext, userId: number, resumeId: number) {
+  const { resume, version } = await getResume(ctx, userId, resumeId);
+  const [copy] = await ctx.db.insert(resumes).values({
+    userId, title: `${resume.title} (copy)`.slice(0, 160), kind: resume.kind, jobId: resume.jobId, baseResumeId: resume.baseResumeId,
+    template: resume.template, language: resume.language,
+  }).returning();
+  const v = await insertVersion(ctx, copy, version.content, `Duplicated from “${resume.title}” v${version.versionNo}`, 'user', null);
+  return { resume: { ...copy, currentVersionId: v.id }, version: v };
+}
+
 export async function getResume(ctx: AppContext, userId: number, resumeId: number, versionId?: number) {
   const [resume] = await ctx.db.select().from(resumes).where(and(eq(resumes.id, resumeId), eq(resumes.userId, userId)));
   if (!resume) throw notFound('Resume');

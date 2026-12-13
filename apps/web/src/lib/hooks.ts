@@ -27,8 +27,9 @@ export function useAction<TVars, TResult>(fn: (v: TVars) => Promise<TResult>, in
 }
 
 export type Theme = 'light' | 'dark' | 'system';
+const THEME_EVENT = 'cp-theme-change';
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(() => {
+  const [theme, setThemeState] = useState<Theme>(() => {
     try { return (localStorage.getItem('cp-theme') as Theme) || 'system'; } catch { return 'system'; }
   });
   useEffect(() => {
@@ -42,5 +43,36 @@ export function useTheme() {
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
   }, [theme]);
-  return { theme, setTheme };
+  // Several toggles can be mounted at once (mobile bar + page header); keep them in step.
+  useEffect(() => {
+    const sync = (e: Event) => setThemeState((e as CustomEvent<Theme>).detail);
+    window.addEventListener(THEME_EVENT, sync);
+    return () => window.removeEventListener(THEME_EVENT, sync);
+  }, []);
+  const setTheme = (t: Theme) => { setThemeState(t); window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: t })); };
+  const dark = theme === 'dark' || (theme === 'system' && typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark');
+  return { theme, setTheme, dark, toggle: () => setTheme(dark ? 'light' : 'dark') };
+}
+
+/** Per-browser display preferences from Settings: text size and reduced motion (applied as html data attributes). */
+export type TextSize = 'small' | 'default' | 'large';
+export interface DisplayPrefs { textSize: TextSize; reduceMotion: boolean }
+const PREFS_KEY = 'cp-display';
+function readPrefs(): DisplayPrefs {
+  try { return { textSize: 'default', reduceMotion: false, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') }; } catch { return { textSize: 'default', reduceMotion: false }; }
+}
+export function applyDisplayPrefs(p: DisplayPrefs = readPrefs()) {
+  const el = document.documentElement;
+  el.dataset.textSize = p.textSize;
+  if (p.reduceMotion) el.dataset.reduceMotion = 'true'; else delete el.dataset.reduceMotion;
+}
+export function useDisplayPrefs() {
+  const [prefs, setPrefs] = useState<DisplayPrefs>(readPrefs);
+  const update = (patch: Partial<DisplayPrefs>) => {
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+    applyDisplayPrefs(next);
+  };
+  return { prefs, update };
 }

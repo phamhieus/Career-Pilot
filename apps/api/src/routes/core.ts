@@ -44,6 +44,8 @@ export function coreRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ok: true };
   });
   app.get('/api/auth/me', async (req) => ({ user: req.user ? { id: req.user.id, email: req.user.email, displayName: req.user.displayName } : null }));
+  app.patch('/api/auth/me', async (req) => ({ user: await auth.updateAccount(ctx, requireUser(req).id, parse(z.object({ displayName: z.string().min(1).max(80) }), req.body)) }));
+  app.post('/api/auth/password', async (req) => auth.changePassword(ctx, requireUser(req).id, req.cookies[SESSION_COOKIE], parse(z.object({ currentPassword: z.string().max(200), newPassword: z.string().min(8).max(200) }), req.body)));
 
   // ---------------- Meta ----------------
   app.get('/api/meta', async (req) => ({

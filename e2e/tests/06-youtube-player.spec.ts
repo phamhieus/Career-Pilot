@@ -38,6 +38,7 @@ test('TC-YT-02 embeds a recommended series, remembers selection, and supports a 
   await player.getByLabel('YouTube playlist or video URL', { exact: true }).fill('https://www.youtube.com/playlist?list=PLhQjrBD2T382v1MBjNOhPu9SiJ1fsD4C0');
   await player.getByRole('button', { name: 'Watch here', exact: true }).click();
   await expect(frame).toHaveAttribute('src', /list=PLhQjrBD2T382v1MBjNOhPu9SiJ1fsD4C0/);
+  await page.getByRole('region', { name: 'Next two weeks' }).locator('button[aria-expanded]').first().click();
   await page.getByText('Choose learning material: documents, project or YouTube', { exact: true }).first().click();
   await page.getByRole('button', { name: 'YouTube videos', exact: true }).first().click();
   await expect(page.locator('iframe')).toHaveCount(2); // Main series + the opened task only.
@@ -47,7 +48,8 @@ test('TC-YT-02 embeds a recommended series, remembers selection, and supports a 
   const playerBox = await frame.boundingBox();
   expect(playerBox!.width).toBeGreaterThanOrEqual(200);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // The Learning Plan nav entry opens the active plan, which remembers the chosen series.
   await page.goto('/learning');
+  await expect(page).toHaveURL(new RegExp(`/learning/${plan.id}$`));
   await expect(player.locator('iframe')).toHaveAttribute('src', /list=PLhQjrBD2T382v1MBjNOhPu9SiJ1fsD4C0/);
-  await expect(page.getByRole('link', { name: 'Open tasks & full learning plan' })).toHaveAttribute('href', `/learning/${plan.id}`);
 });

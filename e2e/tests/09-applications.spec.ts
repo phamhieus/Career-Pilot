@@ -59,11 +59,11 @@ test.describe('Application tracker', () => {
 
     await page.goto('/applications');
     await expect(page.getByText('AI Engineer (LLM Applications)').first()).toBeVisible();
-    await page.getByRole('tab', { name: 'Table' }).click();
-    await expect(page.getByRole('row').filter({ hasText: 'AI Engineer (LLM Applications)' })).toBeVisible();
-    await page.getByRole('tab', { name: 'Analytics' }).click();
+    await expect(page.getByRole('region', { name: 'Applied' }).getByText('AI Engineer (LLM Applications)')).toBeVisible();
     await expect(page.getByText('Response rate')).toBeVisible();
-    await expect(page.getByText('Tracked')).toBeVisible();
+    await expect(page.getByText('Tracked', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /funnel & sources/ }).click();
+    await expect(page.getByText('Funnel', { exact: true })).toBeVisible();
   });
 
   test('TC-APP-05 notes, contacts and follow-up date are saved', async ({ page }) => {

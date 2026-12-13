@@ -53,12 +53,12 @@ export function VoiceTextarea({ value, onChange, language = 'en', rows = 6, plac
       <Textarea rows={rows} value={value} disabled={disabled} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} aria-label="Your answer" />
       <div className="flex flex-wrap items-center gap-2 text-caption text-muted">
         {supported ? (
-          <button type="button" onClick={toggle} disabled={disabled} className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium transition-colors', listening ? 'bg-coral text-white' : 'bg-black/[0.05] text-ink hover:bg-black/10 dark:bg-white/10')}>
+          <button type="button" onClick={toggle} disabled={disabled} className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium transition-colors', listening ? 'bg-rec text-white' : 'bg-surface-2 text-ink hover:bg-line')}>
             {listening ? <><MicOff className="size-3.5" />Stop dictation</> : <><Mic className="size-3.5" />Dictate (browser speech)</>}
           </button>
         ) : <span>Browser speech input isn’t available here.</span>}
         <span>Using Wispr Flow or OS dictation? Just dictate into the box — it works like typing.</span>
-        {listening && <span className="text-coral">● listening — transcript only, no audio is stored</span>}
+        {listening && <span className="text-vermillion">● listening — transcript only, no audio is stored</span>}
       </div>
       {error && <span className="text-caption text-vermillion">{error}</span>}
     </div>

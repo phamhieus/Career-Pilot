@@ -22,9 +22,9 @@ export function AiSuggestions({ url, title = 'AI suggestions' }: { url: string; 
   return (
     <Card>
       <div className="mb-3 flex items-center gap-2">
-        <Sparkles className="size-4 text-marigold" />
+        <Sparkles className="size-4 text-main-border" />
         <span className="font-semibold">{title}</span>
-        <button onClick={refresh} disabled={refreshing || q.isLoading} aria-label="Refresh suggestions" className="ml-auto rounded-md p-1 text-muted hover:text-ink disabled:opacity-40"><RefreshCw className={refreshing ? 'size-4 animate-spin' : 'size-4'} /></button>
+        <button onClick={refresh} disabled={refreshing || q.isLoading} aria-label="Refresh suggestions" className="ml-auto rounded-[12px] p-1 text-muted hover:text-ink disabled:opacity-40"><RefreshCw className={refreshing ? 'size-4 animate-spin' : 'size-4'} /></button>
       </div>
       {q.isLoading ? <Loading rows={2} /> : q.error ? <p className="text-body-sm text-muted">Suggestions are unavailable right now.</p> : (
         <>

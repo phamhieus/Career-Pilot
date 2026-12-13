@@ -70,15 +70,15 @@ test.describe('Demo script (3 minutes)', () => {
     await typeField(page.getByLabel('Password'), PASSWORD);
     await caption('One account for the whole journey', 'Your profile, career comparisons, learning and interview practice will stay connected in one workspace.');
     await beat(page, 1800);
-    await page.getByRole('button', { name: 'Create account' }).last().click();
+    await page.getByRole('button', { name: 'Create free account' }).click();
     await expect(page).toHaveURL(/\/welcome$/);
-    await expect(page.getByText('0/15 done')).toBeVisible();
+    await expect(page.getByText('0 of 15 done')).toBeVisible();
     // Shared market catalog only; no personal records are preloaded.
     await api(page, 'post', '/api/jobs/sources/cert-trends/sync', {});
     await tour([
-      { target: page.getByRole('heading', { name: /Welcome, Minh/ }), title: 'A guided starting point', body: 'The checklist starts at zero. Each step connects your profile, career options, learning and applications.' },
+      { target: page.getByRole('heading', { name: /Hi Minh, here’s your path into tech/ }), title: 'A guided starting point', body: 'The checklist starts at zero. Each step connects your profile, career options, learning and applications.' },
       { target: page.getByRole('heading', { name: 'Set up your profile' }), title: 'Build your own profile', body: 'Import a CV or add your background yourself. This walkthrough does not load a sample profile.' },
-      { target: page.locator('main h2').last(), title: 'See the journey ahead', body: 'Scroll through the guide: explore careers, find a job, close skill gaps and prepare to apply.' },
+      { target: page.getByRole('tablist', { name: 'Phases' }), title: 'See the journey ahead', body: 'Five phases: explore careers, find a job, close skill gaps and prepare to apply. Pick a phase to see its steps.' },
     ]);
 
     // Scene 2 (0:30–1:10) — career discovery: background, then multiple choice.
@@ -114,6 +114,7 @@ test.describe('Demo script (3 minutes)', () => {
     // Scene 3 (1:10–1:40) — honest matching and evidence.
     await scene('Role matching and unknown skills', 30);
     await page.goto('/matching?role=ai-engineer');
+    await page.getByRole('button', { name: 'Show full breakdown' }).click();
     await caption('Compare a role with your evidence', 'Matching separates capability, interests, growth potential and market opportunity. It is not a hiring probability.');
     for (const d of ['Capability fit', 'Interest & work fit', 'Growth potential', 'Market opportunity']) await expect(page.getByText(d, { exact: true })).toBeVisible();
     await expect(page.getByText(/Critical skill gate: (blocked|needs evidence)/)).toBeVisible();
@@ -122,7 +123,7 @@ test.describe('Demo script (3 minutes)', () => {
       { target: page.getByText('Capability fit', { exact: true }), title: 'Four dimensions, four explanations', body: 'Read each dimension independently. Strong interest does not replace evidence of technical capability.' },
       { target: page.getByRole('heading', { name: 'Skills you can carry into this role' }), title: 'Understand transferable skills', body: 'Recorded skills can support a transition. A previous job title alone does not prove those skills.' },
       { target: page.getByRole('row').filter({ hasText: 'Retrieval-Augmented Generation' }), title: 'Unknown is an honest result', body: 'The comparison table shows requirements, your evidence and the next step. RAG remains unknown until assessed.' },
-      { target: page.getByRole('link', { name: 'View skill roadmap', exact: true }), title: 'Move from comparison to action', body: 'Open a roadmap, create a learning plan or browse jobs for the role when you are ready.' },
+      { target: page.getByRole('button', { name: 'Make this my target & plan' }), title: 'Move from comparison to action', body: 'Open a roadmap, create a learning plan or browse jobs for the role when you are ready.' },
     ]);
 
     // Scene 4 (1:40–2:05) — market evidence.
@@ -152,6 +153,7 @@ test.describe('Demo script (3 minutes)', () => {
     await beat(page, 4000);
     await page.getByRole('link', { name: 'Mock interview', exact: true }).click();
     await page.getByLabel('Round').selectOption('technical');
+    await page.getByLabel('Answer mode').selectOption('text');
     await page.getByRole('button', { name: 'Build blueprint' }).click();
     await page.getByRole('button', { name: 'Start interview' }).click();
     await caption('Answer one question at a time', 'The interview follows the selected job and round. Model answers stay hidden while the session is active.');
@@ -161,28 +163,30 @@ test.describe('Demo script (3 minutes)', () => {
     await page.getByRole('button', { name: 'Submit answer' }).click();
     await expect(page.getByText('Question 2', { exact: true }).or(page.getByText('Follow-up', { exact: true })).first()).toBeVisible();
     await page.getByRole('button', { name: 'End & get report' }).click();
-    await expect(page.getByText('Practice score').first()).toBeVisible();
-    await expect(page.getByText(/AI coaching/).first()).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Summary' })).toBeVisible();
+    await expect(page.getByText('Coach’s summary')).toBeVisible();
     await tour([
-      { target: page.getByText('Rubric breakdown', { exact: true }), title: 'Understand the practice score', body: 'The report breaks the score into rubric criteria. This practice result does not verify production experience.' },
-      { target: page.getByText(/AI coaching/).first(), title: 'Get actionable coaching', body: 'Coaching suggests clearer structure and stronger examples. It explains the result without changing the score. AI is mocked in this recording.' },
-      { target: page.getByRole('heading', { name: 'Transcript & question-by-question feedback' }), title: 'Review each answer in context', body: 'Scroll through the transcript, feedback and model answers to see what to improve before the next attempt.' },
-      { target: page.getByText('Coach tip', { exact: true }).first(), title: 'Choose a focus for the next attempt', body: 'Use the per-question tips to improve your answer, then return for another focused practice session.' },
+      { target: page.getByRole('region', { name: 'Summary' }), title: 'Understand the practice score', body: 'The report breaks the score into rubric criteria. This practice result does not verify production experience.' },
+      { target: page.getByText('Coach’s summary'), title: 'Get actionable coaching', body: 'Coaching suggests clearer structure and stronger examples. It explains the result without changing the score. AI is mocked in this recording.' },
+      { target: page.getByRole('complementary', { name: 'Questions' }), title: 'Review each answer in context', body: 'Pick any question to see its feedback, your transcript and a stronger structure before the next attempt.' },
+      { target: page.getByRole('region', { name: 'Feedback for this answer' }), title: 'Choose a focus for the next attempt', body: 'Use the per-question tips to improve your answer, then return for another focused practice session.' },
     ]);
 
     // Scene 6 (2:45–3:00) — the plan: roadmap for the gaps.
     await scene('Roadmap and next steps', 15);
     await page.goto('/roadmap/ai-engineer');
     await expect(page.locator('h1').first()).toBeVisible();
-    await expect(page.locator('.react-flow__node').first()).toBeVisible();
-    await caption('See how the skills connect', 'The roadmap links prerequisites, projects and assessments. Highlighted nodes show the required skills to work on.');
-    await focusSection(page.locator('.react-flow'), DEMO);
+    const chart = page.getByRole('group', { name: /roadmap chart/ });
+    await expect(chart).toBeVisible();
+    await caption('See how the skills connect', 'Follow the main path from top to bottom; side topics deepen each step. Click any box to see resources and mark progress.');
+    await focusSection(chart, DEMO);
     await beat(page, 2500);
-    await page.locator('.react-flow__node').filter({ hasText: 'Python' }).first().click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await chart.getByRole('button', { name: /Python/ }).first().click();
+    const panel = page.getByRole('complementary', { name: 'Topic details' });
+    await expect(panel).toBeVisible();
     await tour([
-      { target: page.getByRole('dialog').getByText('Learning outcome', { exact: true }), title: 'Open a skill to see the work ahead', body: 'Each node explains what to learn, a practice task and how the skill will be assessed.' },
-      { target: page.getByRole('dialog').getByText('Resources', { exact: true }), title: 'Finish with a concrete next step', body: 'Use the curated resources and assessment action to turn this career direction into a learning plan.' },
+      { target: panel.getByRole('radiogroup', { name: 'Your progress' }), title: 'Open a skill to see the work ahead', body: 'Each topic explains what to learn, what to learn first, and lets you mark your progress.' },
+      { target: panel.getByRole('link', { name: /learning plan/ }), title: 'Finish with a concrete next step', body: 'Use the curated resources and assessment action to turn this career direction into a learning plan.' },
     ]);
     await finishScene();
     if (recordingDir) writeFileSync(resolve(recordingDir, 'scenes.json'), JSON.stringify(scenes, null, 2));
